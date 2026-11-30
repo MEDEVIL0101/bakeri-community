@@ -8,6 +8,7 @@ import { CommunityPage, ExplorePage } from './pages/Community';
 import { PostPage } from './pages/PostPage';
 import { AuthCallback, NotFound, ProfilePage, ResetPassword, SubmitPage } from './pages/Other';
 import { BookRecipePage, RecipeBookPage } from './pages/RecipeBook';
+import { ConversationPage, InboxPage, StartMessagePage } from './pages/Inbox';
 import './styles.css';
 
 function Search() {
@@ -33,6 +34,9 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
             <Route path="submit" element={<SubmitPage />} />
             <Route path="recipes" element={<RecipeBookPage />} />
             <Route path="recipes/:id" element={<BookRecipePage />} />
+            <Route path="inbox" element={<InboxPage />} />
+            <Route path="inbox/:id" element={<ConversationPage />} />
+            <Route path="message/:handle" element={<StartMessagePage />} />
             <Route path="auth/callback" element={<AuthCallback />} />
             <Route path="auth/reset" element={<ResetPassword />} />
             <Route path="*" element={<NotFound />} />

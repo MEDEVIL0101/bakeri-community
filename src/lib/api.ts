@@ -153,7 +153,7 @@ export async function updateMember(userId: string, patch: Partial<Pick<Member, '
   return check(await supabase.from('community_members').update(patch).eq('user_id', userId).select('*').single()) as Member;
 }
 
-export async function report(targetType: 'thread' | 'comment' | 'member', targetId: string, reason: string) {
+export async function report(targetType: 'thread' | 'comment' | 'member' | 'message', targetId: string, reason: string) {
   const { data } = await supabase.auth.getUser();
   check(await supabase.from('community_reports').insert({ reporter_id: data.user?.id, target_type: targetType, target_id: targetId, reason }));
 }

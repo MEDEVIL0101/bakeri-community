@@ -7,7 +7,11 @@ import { shopURL, supabase } from '../lib/supabase';
 import { Avatar, Empty, GroupIcon, Spinner } from '../components/bits';
 import { postPath } from '../components/PostCard';
 import { RightRail } from '../components/Shell';
-import { IClose, IImage, IStore } from '../components/icons';
+import { IClose, IImage, IMail, IStore } from '../components/icons';
+import { BadgeMedal } from '../components/Badge';
+import { BADGES, badgeDef } from '../lib/badges';
+import { fetchMemberStats, isBlocked, setBlocked, type MemberStats } from '../lib/social';
+import { useToast } from '../components/Shell';
 import { useGroups } from '../components/useGroups';
 import { FeedList, useFeed } from './Feed';
 import { RecipeEditor } from '../components/Recipe';
@@ -15,21 +19,32 @@ import { cleanRecipe, emptyRecipe, fetchBook, fetchBookRecipe, toSnap, type Book
 
 export function ProfilePage() {
   const { handle = '' } = useParams();
-  const { member: me, setMember } = useAuth();
+  const { member: me, setMember, requireMember } = useAuth();
+  const nav = useNavigate();
+  const toast = useToast();
+  const [stats, setStats] = useState<MemberStats | null>(null);
+  const [blocked, setBlockedState] = useState(false);
   const [member, setProfile] = useState<Member | null | undefined>(undefined);
   const [shop, setShop] = useState<{ slug: string; name: string } | null>(null);
   const [editing, setEditing] = useState(false);
   const feed = useFeed({ sort: 'new', author: handle.toLowerCase() });
 
   useEffect(() => {
-    setProfile(undefined); setShop(null);
+    setProfile(undefined); setShop(null); setStats(null);
     fetchMemberByHandle(handle).then((m) => { setProfile(m); if (m) fetchShop(m.user_id).then(setShop).catch(() => {}); }).catch(() => setProfile(null));
+    fetchMemberStats(handle.toLowerCase()).then(setStats).catch(() => {});
   }, [handle]);
+  useEffect(() => {
+    if (me && member && me.user_id !== member.user_id) isBlocked(me.user_id, member.user_id).then(setBlockedState).catch(() => {});
+  }, [me?.user_id, member?.user_id]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (stats && window.location.hash === '#badges') document.getElementById('badges')?.scrollIntoView({ behavior: 'smooth' });
+  }, [stats]);
 
   if (member === undefined) return <Spinner />;
   if (member === null) return <Empty emoji="🫥" title={`u/${handle} doesn’t exist`}><Link to="/">Back home</Link></Empty>;
   const isMe = me?.user_id === member.user_id;
-  const karma = feed.posts.reduce((n, p) => n + p.score, 0);
+  const name = (shop?.name || member.display_name || '').trim();
 
   return (
     <div className="page-cols">
@@ -37,30 +52,78 @@ export function ProfilePage() {
         <div className="profile-head">
           <Avatar handle={member.handle} url={member.avatar_url} size={72} />
           <div>
-            <h1>{member.display_name || member.handle}</h1>
-            <p className="muted">u/{member.handle}</p>
+            <h1>{name || `u/${member.handle}`}</h1>
+            <p className="muted">u/{member.handle}{stats && stats.current_streak > 0 && <span className="streak-inline"> · 🔥 {stats.current_streak}-day streak</span>}</p>
           </div>
         </div>
         {member.bio && <p className="profile-bio">{member.bio}</p>}
         {editing && isMe && (
           <ProfileEdit member={member} onDone={(m) => { if (m) { setProfile(m); setMember(m); } setEditing(false); }} />
         )}
+        {stats && <TrophyCase earned={stats.badges} isMe={isMe} />}
         <h2 className="section-title">Posts</h2>
         <FeedList feed={feed} empty={<Empty emoji="📝" title="No posts yet" />} />
       </div>
       <RightRail>
         <div className="rail-card about-card">
-          <h3>{member.display_name || `u/${member.handle}`}</h3>
-          <div className="stats">
-            <div className="stat"><strong>{compact(karma)}</strong><span className="muted small">Post votes</span></div>
+          <h3>{name || `u/${member.handle}`}</h3>
+          <div className="stats stats-4">
+            <div className="stat"><strong>{compact(stats?.karma ?? 0)}</strong><span className="muted small">Karma</span></div>
+            <div className="stat"><strong>{compact(stats?.posts ?? 0)}</strong><span className="muted small">Posts</span></div>
+            <div className="stat"><strong>{compact(stats?.comments ?? 0)}</strong><span className="muted small">Comments</span></div>
+            <div className="stat"><strong>{stats?.current_streak ? `🔥 ${stats.current_streak}` : '—'}</strong><span className="muted small" title={stats?.best_streak ? `Best: ${stats.best_streak} days` : undefined}>Day streak</span></div>
+            <div className="stat"><strong>{stats?.badges.length ?? 0}</strong><span className="muted small">Badges</span></div>
             <div className="stat"><strong>{new Date(member.created_at).toLocaleDateString(undefined, { month: 'short', year: 'numeric' })}</strong><span className="muted small">Joined</span></div>
           </div>
+          {!isMe && !blocked && <button className="btn btn-block" onClick={() => requireMember('Sign up free to message other bakers.', () => nav(`/message/${member.handle}`))}><IMail size={18} /> Message</button>}
           {shop && <a className="btn btn-block shop-btn" href={shopURL(shop.slug)} target="_blank" rel="noreferrer"><IStore size={18} /> Visit {shop.name}</a>}
           {isMe && !editing && <button className="btn btn-outline btn-block" onClick={() => setEditing(true)}>Edit profile</button>}
           {isMe && !shop && <a className="link-btn small" href="https://bakeriapp.com/app/signup">Selling your bakes? Open a free Bakeri shop</a>}
+          {!isMe && me && (
+            <button className="link-btn small muted" onClick={async () => {
+              try { await setBlocked(me.user_id, member.user_id, !blocked); setBlockedState(!blocked); toast(blocked ? 'Unblocked' : 'Blocked. They can’t message you or notify you.'); }
+              catch (e) { toast((e as Error).message); }
+            }}>{blocked ? 'Unblock' : 'Block'} u/{member.handle}</button>
+          )}
         </div>
       </RightRail>
     </div>
+  );
+}
+
+function TrophyCase({ earned, isMe }: { earned: MemberStats['badges']; isMe: boolean }) {
+  const [all, setAll] = useState(false);
+  const have = new Set(earned.map((b) => b.badge));
+  // Newest first, then the highest tier.
+  const mine = [...earned].sort((a, b) => b.awarded_at.localeCompare(a.awarded_at) || badgeDef(b.badge).tier - badgeDef(a.badge).tier);
+  const locked = BADGES.filter((b) => !have.has(b.id));
+  return (
+    <section className="trophy-case" id="badges">
+      <div className="trophy-head">
+        <h2 className="section-title">Badges <span className="muted">{earned.length}</span></h2>
+        <button className="link-btn blue small" onClick={() => setAll((v) => !v)}>{all ? "Show less" : isMe ? `See all ${BADGES.length}` : "Details"}</button>
+      </div>
+      {earned.length === 0 && !all && <p className="muted small">{isMe ? 'Post, comment and vote to earn your first badge.' : 'No badges yet.'}</p>}
+      <div className={`medal-grid ${all ? 'full' : ''}`}>
+        {mine.map((b) => {
+          const d = badgeDef(b.badge);
+          return (
+            <div key={b.badge} className="medal-cell" title={d.description}>
+              <BadgeMedal id={b.badge} size={all ? 60 : 48} />
+              <strong className="small">{d.name}</strong>
+              <span className="muted tiny">{d.description}</span>
+            </div>
+          );
+        })}
+        {all && isMe && locked.map((d) => (
+          <div key={d.id} className="medal-cell locked" title={d.description}>
+            <BadgeMedal id={d.id} size={60} locked />
+            <strong className="small">{d.name}</strong>
+            <span className="muted tiny">{d.description}</span>
+          </div>
+        ))}
+      </div>
+    </section>
   );
 }
 

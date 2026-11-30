@@ -25,3 +25,6 @@ export const IImage = (p: P) => <svg {...base(p)}><rect x="3" y="4" width="18" h
 export const IStore = (p: P) => <svg {...base(p)}><path d="M4 9 5.5 4h13L20 9M4 9h16M4 9a2.7 2.7 0 0 0 5.3 0 2.7 2.7 0 0 0 5.4 0 2.7 2.7 0 0 0 5.3 0M5 11v9h14v-9" /><path d="M10 20v-5h4v5" /></svg>;
 export const IBack = (p: P) => <svg {...base(p)}><path d="M15 6l-6 6 6 6" /></svg>;
 export const IUser = (p: P) => <svg {...base(p)}><circle cx="12" cy="8" r="4" /><path d="M4 21a8 8 0 0 1 16 0" /></svg>;
+export const IInbox = (p: P) => <svg {...base(p)}><path d="M4 13.5 6.2 5.6A2 2 0 0 1 8.1 4h7.8a2 2 0 0 1 1.9 1.6L20 13.5V18a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-4.5Z" /><path d="M4 13.5h4.5l1.2 2h4.6l1.2-2H20" /></svg>;
+export const ISend = (p: P) => <svg {...base(p)}><path d="M4 12 20 4l-6 16-2.5-6.5L4 12Z" /><path d="m11.5 13.5 4-4" /></svg>;
+export const IMail = (p: P) => <svg {...base(p)}><rect x="3" y="5" width="18" height="14" rx="2.5" /><path d="m4 7 8 6 8-6" /></svg>;

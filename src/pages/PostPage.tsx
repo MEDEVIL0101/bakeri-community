@@ -79,6 +79,13 @@ export function PostPage() {
 
   const reloadComments = useCallback(() => fetchComments(id).then(setComments).catch(() => {}), [id]);
   useEffect(() => {
+    const h = window.location.hash;
+    if (h.startsWith('#c-') && comments.length) {
+      const el = document.getElementById(h.slice(1));
+      if (el) { el.scrollIntoView({ behavior: 'smooth', block: 'center' }); el.classList.add('flash-comment'); }
+    }
+  }, [comments.length]);
+  useEffect(() => {
     setPost(undefined);
     fetchPost(id).then((p) => {
       setPost(p);
@@ -233,7 +240,7 @@ function CommentItem({ c, ...props }: TreeProps & { c: Comment }) {
   const { requireMember } = useAuth();
   const isMine = props.me === c.author_id;
   return (
-    <div className="comment">
+    <div className="comment" id={`c-${c.id}`}>
       <div className="comment-head">
         <Avatar handle={c.author_handle} url={c.author_avatar} size={28} />
         <UserLink handle={c.author_handle} name={c.author_name} className="user-link strong" />
