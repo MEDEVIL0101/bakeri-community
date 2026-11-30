@@ -1,4 +1,5 @@
 import { supabase } from './supabase';
+import type { RecipeSnap } from './recipes';
 
 export type Group = {
   id: string; name: string; slug: string; description: string; icon_name: string;
@@ -10,6 +11,7 @@ export type Post = {
   author_name: string | null; author_avatar: string | null; shop_slug: string | null; shop_name: string | null;
   title: string; body: string; photo_urls: string[] | null; score: number; comment_count: number;
   is_pinned: boolean; created_at: string; edited_at: string | null;
+  recipe: RecipeSnap | null; save_count: number;
 };
 
 export type Comment = {
@@ -82,10 +84,10 @@ export async function castVote(userId: string, type: TargetType, id: string, val
   }
 }
 
-export async function createPost(userId: string, groupId: string, title: string, body: string, photoUrls: string[]): Promise<string> {
+export async function createPost(userId: string, groupId: string, title: string, body: string, photoUrls: string[], recipe: RecipeSnap | null = null): Promise<string> {
   const row = check(await supabase.from('community_threads').insert({
     author_id: userId, group_id: groupId, title: title.trim(), body: body.trim(),
-    photo_urls: photoUrls, post_type: photoUrls.length ? 'image_post' : 'thread',
+    photo_urls: photoUrls, post_type: recipe ? 'recipe' : photoUrls.length ? 'image_post' : 'thread', recipe,
   }).select('id').single()) as { id: string };
   return row.id;
 }

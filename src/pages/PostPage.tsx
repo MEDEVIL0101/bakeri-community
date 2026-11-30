@@ -13,6 +13,8 @@ import { postPath, sharePost } from '../components/PostCard';
 import { RightRail, useToast } from '../components/Shell';
 import { IBack, IComment, IDots, IShare, IStore } from '../components/icons';
 import { useGroups } from '../components/useGroups';
+import { RecipeView, SaveRecipeButton } from '../components/Recipe';
+import { fetchSavedThreads, saveToBook } from '../lib/recipes';
 
 function OwnerMenu({ items }: { items: { label: string; onClick: () => void; danger?: boolean }[] }) {
   const [open, setOpen] = useState(false);
@@ -68,6 +70,8 @@ export function PostPage() {
   const [post, setPost] = useState<Post | null | undefined>(undefined);
   const [comments, setComments] = useState<Comment[]>([]);
   const [editing, setEditing] = useState(false);
+  const [savedRecipe, setSavedRecipe] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
   const posts = useMemo(() => (post ? [post] : []), [post]);
   const setPosts = useCallback((fn: (p: Post[]) => Post[]) => setPost((p) => (p ? fn([p])[0] : p)), []);
   const postVotes = useVotes('thread', posts, setPosts);
@@ -82,6 +86,12 @@ export function PostPage() {
     }).catch(() => setPost(null));
     reloadComments();
   }, [id, reloadComments]);
+
+  const hasRecipe = !!post?.recipe;
+  useEffect(() => {
+    setSavedRecipe(null);
+    if (user && hasRecipe) fetchSavedThreads(user.id, [id]).then((m) => setSavedRecipe(m[id] ?? null)).catch(() => {});
+  }, [user, id, hasRecipe]);
 
   useEffect(() => { if (post) document.title = `${post.title} : c/${post.group_slug}`; return () => { document.title = 'Bakeri Community'; }; }, [post]);
 
@@ -128,6 +138,21 @@ export function PostPage() {
               <h1 className="post-h1">{post.title}</h1>
               {post.photo_urls?.length ? <Photos urls={post.photo_urls} /> : null}
               {post.body && <RichText text={post.body} />}
+              {post.recipe && (
+                <RecipeView recipe={post.recipe} action={
+                  <SaveRecipeButton saved={savedRecipe} busy={saving} count={post.save_count} onSave={() =>
+                    requireMember('Sign up free to save recipes to your own recipe book.', async (u) => {
+                      setSaving(true);
+                      try {
+                        const rid = await saveToBook(u.id, post.id, post.photo_urls?.[0] ?? null);
+                        setSavedRecipe(rid);
+                        setPost((p) => (p ? { ...p, save_count: p.save_count + (savedRecipe ? 0 : 1) } : p));
+                        toast('Saved to your recipe book');
+                      } catch (e) { toast((e as Error).message); }
+                      setSaving(false);
+                    })} />
+                } />
+              )}
             </>
           )}
           <footer className="post-actions">

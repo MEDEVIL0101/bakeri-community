@@ -91,6 +91,7 @@ function UserMenu() {
       {open && (
         <div className="menu" onClick={() => setOpen(false)}>
           {member && <Link to={`/u/${member.handle}`} className="menu-item"><IUser size={18} /> View profile <span className="muted small">u/{member.handle}</span></Link>}
+          <Link to="/recipes" className="menu-item"><span className="nav-emoji">📖</span> My recipe book</Link>
           <a href={`${MAIN_SITE}/app/`} className="menu-item"><IStore size={18} /> Your Bakeri shop</a>
           <button className="menu-item" onClick={signOut}>Log out</button>
         </div>
@@ -123,6 +124,7 @@ function LeftNav() {
       <NavLink to="/new" className="nav-item"><ISpark /> New</NavLink>
       <NavLink to="/top" className="nav-item"><ITrophy /> Top</NavLink>
       <NavLink to="/communities" className="nav-item"><ICompass /> Explore</NavLink>
+      {user && <NavLink to="/recipes" className="nav-item"><span className="nav-emoji">📖</span> My recipe book</NavLink>}
       <hr />
       {user && mine.length > 0 && (
         <Section title="Your communities">

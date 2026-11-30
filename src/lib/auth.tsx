@@ -10,6 +10,8 @@ type Ctx = {
   session: Session | null;
   user: User | null;
   member: Member | null;
+  /** False while the signed-in user's forum profile is still loading. */
+  memberReady: boolean;
   setMember: (m: Member | null) => void;
   joined: Set<string>;
   toggleJoin: (groupId: string) => Promise<void>;
@@ -84,7 +86,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [uid, joined, openAuth]);
 
   const value = useMemo<Ctx>(() => ({
-    ready, session, user, member, setMember, joined, toggleJoin,
+    ready, session, user, member, memberReady: memberLoaded, setMember, joined, toggleJoin,
     authMode, authReason, openAuth, closeAuth: () => setAuthMode(null),
     needsHandle: !!user && memberLoaded && !member && !handleDismissed,
     dismissHandle: () => setHandleDismissed(true),

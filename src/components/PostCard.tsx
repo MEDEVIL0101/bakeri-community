@@ -5,6 +5,7 @@ import { useAuth } from '../lib/auth';
 import { Avatar, GroupIcon, Photos, RichText, UserLink, VoteBar } from './bits';
 import { IComment, IShare, IStore } from './icons';
 import { useGroups } from './useGroups';
+import { fmtAmount } from '../lib/recipes';
 
 export const postPath = (p: Pick<Post, 'id' | 'title' | 'group_slug'>) => `/c/${p.group_slug}/${p.id}/${slugify(p.title)}`;
 
@@ -50,6 +51,16 @@ export function PostCard({ post, mine, onVote, showGroup = true, onToast }: {
         )}
       </header>
       <Link to={postPath(post)} className="post-title" onClick={(e) => e.stopPropagation()}><h2>{post.title}</h2></Link>
+      {post.recipe && (
+        <div className="recipe-chip">
+          <span className="pill recipe-pill">Recipe</span>
+          <span className="muted small">
+            {post.recipe.ingredients.length} ingredients
+            {post.recipe.yield_quantity ? ` · makes ${fmtAmount(post.recipe.yield_quantity)} ${post.recipe.yield_unit}` : ''}
+            {post.save_count ? ` · saved ${compact(post.save_count)}×` : ''}
+          </span>
+        </div>
+      )}
       {post.photo_urls?.length ? <Photos urls={post.photo_urls} /> : post.body ? <RichText text={post.body} clamp /> : null}
       <footer className="post-actions">
         <VoteBar score={post.score} mine={mine} onVote={onVote} />

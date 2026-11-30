@@ -10,6 +10,8 @@ import { RightRail } from '../components/Shell';
 import { IClose, IImage, IStore } from '../components/icons';
 import { useGroups } from '../components/useGroups';
 import { FeedList, useFeed } from './Feed';
+import { RecipeEditor } from '../components/Recipe';
+import { cleanRecipe, emptyRecipe, fetchBook, fetchBookRecipe, toSnap, type BookRecipe, type RecipeSnap } from '../lib/recipes';
 
 export function ProfilePage() {
   const { handle = '' } = useParams();
@@ -98,11 +100,15 @@ function ProfileEdit({ member, onDone }: { member: Member; onDone: (m: Member | 
 }
 
 export function SubmitPage() {
-  const { user, member, ready } = useAuth();
+  const { user, member, ready, memberReady } = useAuth();
   const groups = useGroups();
   const [params] = useSearchParams();
   const nav = useNavigate();
-  const [groupSlug, setGroupSlug] = useState(params.get('c') ?? '');
+  const [groupSlug, setGroupSlug] = useState(params.get('c') ?? (params.get('type') === 'recipe' ? 'recipe-sharing' : ''));
+  const [kind, setKind] = useState<'post' | 'recipe'>(params.get('type') === 'recipe' ? 'recipe' : 'post');
+  const [recipe, setRecipe] = useState<RecipeSnap>(emptyRecipe);
+  const [book, setBook] = useState<BookRecipe[]>([]);
+  useEffect(() => { if (user) fetchBook(user.id).then(setBook).catch(() => {}); }, [user]);
   const [title, setTitle] = useState('');
   const [body, setBody] = useState('');
   const [photos, setPhotos] = useState<string[]>([]);
@@ -110,7 +116,7 @@ export function SubmitPage() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  if (!ready) return <Spinner />;
+  if (!ready || (user && !memberReady)) return <Spinner />;
   if (!user || !member) return <Navigate to="/" replace />;
   const group = groups.find((g) => g.slug === groupSlug);
 
@@ -129,9 +135,12 @@ export function SubmitPage() {
   async function submit(e: FormEvent) {
     e.preventDefault();
     if (!group) { setError('Choose a community to post in.'); return; }
+    const snap = kind === 'recipe' ? cleanRecipe(recipe) : null;
+    if (snap && !snap.ingredients.length) { setError('Add at least one ingredient.'); return; }
+    if (snap && !snap.name) snap.name = title.trim();
     setBusy(true); setError(null);
     try {
-      const id = await createPost(user!.id, group.id, title, body, photos);
+      const id = await createPost(user!.id, group.id, title, body, photos, snap);
       nav(postPath({ id, title, group_slug: group.slug }));
     } catch (err) {
       const m = (err as Error).message;
@@ -144,6 +153,11 @@ export function SubmitPage() {
     <div className="page-cols">
       <div className="main-col">
         <h1 className="page-title">Create post</h1>
+        <div className="tabs kind-tabs" role="tablist">
+          <button type="button" role="tab" aria-selected={kind === 'post'} className={kind === 'post' ? 'on' : ''} onClick={() => setKind('post')}>Post</button>
+          <button type="button" role="tab" aria-selected={kind === 'recipe'} className={kind === 'recipe' ? 'on' : ''}
+            onClick={() => { setKind('recipe'); if (!groupSlug) setGroupSlug('recipe-sharing'); }}>Recipe</button>
+        </div>
         <form className="stack submit-form" onSubmit={submit}>
           <label className="group-select">
             {group ? <GroupIcon slug={group.slug} size={28} /> : <span className="group-icon blank" />}
@@ -154,12 +168,26 @@ export function SubmitPage() {
           </label>
           <label className="field">
             <span>Title <em className="muted">{title.length}/300</em></span>
-            <input className="title-input" required maxLength={300} value={title} onChange={(e) => setTitle(e.target.value)} placeholder="What do you want to talk about?" />
+            <input className="title-input" required maxLength={300} value={title} onChange={(e) => setTitle(e.target.value)} placeholder={kind === 'recipe' ? 'e.g. My go-to brown butter cookies' : 'What do you want to talk about?'} />
           </label>
           <label className="field">
-            <span>Body <em className="muted">(optional)</em></span>
-            <textarea rows={8} maxLength={10000} value={body} onChange={(e) => setBody(e.target.value)} placeholder="Add details, ask a question, share what happened…" />
+            <span>{kind === 'recipe' ? 'Intro' : 'Body'} <em className="muted">(optional)</em></span>
+            <textarea rows={kind === 'recipe' ? 3 : 8} maxLength={10000} value={body} onChange={(e) => setBody(e.target.value)}
+              placeholder={kind === 'recipe' ? 'The story behind it, or what makes it work…' : 'Add details, ask a question, share what happened…'} />
           </label>
+          {kind === 'recipe' && (
+            <RecipeEditor value={recipe} onChange={setRecipe} bookPicker={book.length > 0 && (
+              <label className="field"><span>Start from my recipe book <em className="muted">(optional)</em></span>
+                <select defaultValue="" onChange={async (e) => {
+                  const r = e.target.value && await fetchBookRecipe(e.target.value);
+                  if (r) { setRecipe(toSnap(r)); if (!title.trim()) setTitle(r.name); }
+                }}>
+                  <option value="">Choose a recipe…</option>
+                  {book.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}
+                </select>
+              </label>
+            )} />
+          )}
           <div className="photo-picker">
             {photos.map((p) => (
               <div key={p} className="thumb"><img src={p} alt="" /><button type="button" onClick={() => setPhotos(photos.filter((x) => x !== p))} aria-label="Remove photo"><IClose size={14} /></button></div>
