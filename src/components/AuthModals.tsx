@@ -117,26 +117,26 @@ export function AuthModal() {
           : authMode === 'login' ? 'Use your Bakeri account. Shop owners can use the same login.'
           : 'Enter your email and we’ll send you a link.'}
       </p>
-      <form className="stack" onSubmit={submit}>
+      <form className="stack" onSubmit={submit} method="post" action="/login" id="bakeri-auth-form">
         {authMode === 'signup' && (
           <>
             <label className="field"><span>Your name</span>
-              <input required autoComplete="name" value={name} onChange={(e) => setName(e.target.value)} maxLength={40} />
+              <input required name="name" autoComplete="name" value={name} onChange={(e) => setName(e.target.value)} maxLength={40} />
             </label>
             <label className="field"><span>Username</span>
               <div className="prefix-input"><em>u/</em>
-                <input required autoComplete="username" value={handle} onChange={(e) => setHandle(cleanHandle(e.target.value))} />
+                <input required name="forum_handle" autoComplete="off" data-1p-ignore data-lpignore="true" value={handle} onChange={(e) => setHandle(cleanHandle(e.target.value))} />
               </div>
               <HandleHint state={handleState} />
             </label>
           </>
         )}
         <label className="field"><span>Email</span>
-          <input type="email" required autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} />
+          <input type="email" required name="email" id="email" autoComplete="username email" inputMode="email" value={email} onChange={(e) => setEmail(e.target.value)} />
         </label>
         {authMode !== 'forgot' && (
           <label className="field"><span>Password</span>
-            <input type="password" required autoComplete={authMode === 'signup' ? 'new-password' : 'current-password'} value={password} onChange={(e) => setPassword(e.target.value)} />
+            <input type="password" required name="password" id="password" autoComplete={authMode === 'signup' ? 'new-password' : 'current-password'} value={password} onChange={(e) => setPassword(e.target.value)} />
           </label>
         )}
         {authMode === 'signup' && password && (
