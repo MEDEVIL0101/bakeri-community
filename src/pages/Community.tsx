@@ -47,7 +47,7 @@ export function CommunityPage() {
           <FeedList feed={feed} showGroup={false} empty={
             <Empty emoji="🥣" title={`No posts in c/${group.slug} yet`}>
               <p>Start the first conversation.</p>
-              <button className="btn" onClick={create}>Create post</button>
+              <button className="btn btn-outline" onClick={create}>Create post</button>
             </Empty>
           } />
         </div>
@@ -56,7 +56,6 @@ export function CommunityPage() {
             <h3>{group.name}</h3>
             <p>{group.description}</p>
             <div className="stat"><strong>{compact(group.member_count)}</strong><span className="muted small">{group.member_count === 1 ? 'member' : 'members'}</span></div>
-            <button className="btn btn-block" onClick={create}>Create post</button>
           </div>
         </RightRail>
       </div>

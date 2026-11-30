@@ -84,7 +84,7 @@ export function HomePage({ initial = 'hot' }: { initial?: Sort }) {
             : <Empty emoji="🥣" title="No posts yet">Be the first to start a conversation.</Empty>
         } />
       </div>
-      <RightRail />
+      <RightRail hideJoin={!user} />
     </div>
   );
 }

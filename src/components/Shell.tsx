@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode, type RefObject } from 'react';
 import { Link, NavLink, Outlet, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../lib/auth';
 import { MAIN_SITE } from '../lib/supabase';
@@ -93,7 +93,7 @@ export function Shell() {
 }
 
 function TopBar({ onMenu, navOpen }: { onMenu: () => void; navOpen: boolean }) {
-  const { user, member, openAuth, requireMember } = useAuth();
+  const { user, requireMember } = useAuth();
   const nav = useNavigate();
   const [params] = useSearchParams();
   const [q, setQ] = useState(params.get('q') ?? '');
@@ -124,12 +124,7 @@ function TopBar({ onMenu, navOpen }: { onMenu: () => void; navOpen: boolean }) {
           <IPlus size={20} /> <span>Create</span>
         </button>
         {user && <InboxButton />}
-        {user ? <UserMenu /> : (
-          <>
-            <button className="btn btn-ghost login-btn" onClick={() => openAuth('login')}>Log in</button>
-            <button className="btn" onClick={() => openAuth('signup')}>Sign up</button>
-          </>
-        )}
+        {user ? <UserMenu /> : <GuestMenu />}
       </div>
     </header>
   );
@@ -143,6 +138,37 @@ function InboxButton() {
       <IInbox size={22} />
       {total > 0 && <span className="inbox-count">{total > 99 ? '99+' : total}</span>}
     </Link>
+  );
+}
+
+function useDismiss(): [boolean, (v: boolean | ((o: boolean) => boolean)) => void, RefObject<HTMLDivElement>] {
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const close = (e: MouseEvent) => { if (!ref.current?.contains(e.target as Node)) setOpen(false); };
+    document.addEventListener('mousedown', close);
+    return () => document.removeEventListener('mousedown', close);
+  }, []);
+  return [open, setOpen, ref];
+}
+
+/** Signed out: a single profile icon; Sign up / Log in live in its menu. */
+function GuestMenu() {
+  const { openAuth } = useAuth();
+  const [open, setOpen, ref] = useDismiss();
+  return (
+    <div className="user-menu" ref={ref}>
+      <button className="avatar-btn guest-btn" onClick={() => setOpen((o) => !o)} aria-label="Sign up or log in" aria-expanded={open}>
+        <IUser size={20} />
+      </button>
+      {open && (
+        <div className="menu guest-menu" onClick={() => setOpen(false)}>
+          <p className="guest-menu-note small muted">Join free to post, comment, vote and save recipes.</p>
+          <button className="btn btn-block" onClick={() => openAuth('signup')}>Sign up</button>
+          <button className="menu-item center-item" onClick={() => openAuth('login')}>Log in</button>
+        </div>
+      )}
+    </div>
   );
 }
 
@@ -225,18 +251,18 @@ function LeftNav() {
 }
 
 /** Right-hand column: Bakeri card + recently viewed posts. */
-export function RightRail({ children }: { children?: ReactNode }) {
+export function RightRail({ children, hideJoin = false }: { children?: ReactNode; hideJoin?: boolean }) {
   const [recent, setRecent] = useState<RecentPost[]>(readRecent);
   const { user, openAuth } = useAuth();
   return (
     <aside className="rail">
       {children}
-      {!user && (
+      {!user && !hideJoin && (
         <div className="rail-card join-card">
           <h3>New to Bakeri Community?</h3>
           <p>Home bakers swapping pricing, recipes, customer stories and what came out of the oven this week.</p>
           <button className="btn btn-block" onClick={() => openAuth('signup')}>Create a free account</button>
-          <button className="btn btn-ghost btn-block" onClick={() => openAuth('login')}>Log in</button>
+          <p className="small muted center">Already a member? <button className="link-btn" onClick={() => openAuth('login')}>Log in</button></p>
         </div>
       )}
       <a className="rail-card promo" href={`${MAIN_SITE}/`} target="_blank" rel="noreferrer">
