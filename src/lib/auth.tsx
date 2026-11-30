@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import type { Session, User } from '@supabase/supabase-js';
 import { supabase } from './supabase';
+import { setSsoOptOut, trySso } from './sso';
 import { createMember, fetchJoined, fetchMember, handleAvailable, HANDLE_RE, setJoined, type Member } from './api';
 
 export type AuthMode = 'signup' | 'login' | 'forgot';
@@ -41,8 +42,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [handleDismissed, setHandleDismissed] = useState(false);
 
   useEffect(() => {
-    supabase.auth.getSession().then(({ data }) => { setSession(data.session); setReady(true); });
-    const { data } = supabase.auth.onAuthStateChange((_e, s) => setSession(s));
+    // Signed in on bakeriapp.com? Then sign in here too before we call auth "ready".
+    supabase.auth.getSession().then(async ({ data }) => {
+      setSession(data.session);
+      if (!data.session) await trySso().catch(() => false);
+      setReady(true);
+    });
+    const { data } = supabase.auth.onAuthStateChange((e, s) => {
+      setSession(s);
+      if (e === 'SIGNED_IN') setSsoOptOut(false);
+    });
     return () => data.subscription.unsubscribe();
   }, []);
 
@@ -93,7 +102,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     needsHandle: !!user && memberLoaded && !member && !handleDismissed,
     dismissHandle: () => setHandleDismissed(true),
     requireMember,
-    signOut: async () => { await supabase.auth.signOut(); },
+    signOut: async () => { setSsoOptOut(true); await supabase.auth.signOut({ scope: 'local' }); },
   }), [ready, session, user, member, joined, toggleJoin, authMode, authReason, openAuth, memberLoaded, handleDismissed, requireMember]);
 
   return <AuthCtx.Provider value={value}>{children}</AuthCtx.Provider>;
