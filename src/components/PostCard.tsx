@@ -40,7 +40,7 @@ export function PostCard({ post, mine, onVote, showGroup = true, onToast }: {
         ) : (
           <>
             <Avatar handle={post.author_handle} url={post.author_avatar} />
-            <UserLink handle={post.author_handle} />
+            <UserLink handle={post.author_handle} name={post.author_name} />
             <span className="dot">•</span><span className="muted">{timeAgo(post.created_at)}</span>
           </>
         )}

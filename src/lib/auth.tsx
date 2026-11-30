@@ -60,6 +60,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (!m && HANDLE_RE.test(wanted) && (await handleAvailable(wanted).catch(() => false))) {
         m = await createMember(uid, wanted, (user.user_metadata?.full_name as string) ?? null).catch(() => null);
       }
+      // Bakeri shop accounts skip the username step: they post under their shop name.
+      if (!m) m = await memberFromShop(uid).catch(() => null);
       const j = await fetchJoined(uid).catch(() => []);
       if (!cancelled) { setMember(m); setJoinedState(new Set(j)); setMemberLoaded(true); }
     })();
@@ -101,6 +103,21 @@ export function useAuth(): Ctx {
   const c = useContext(AuthCtx);
   if (!c) throw new Error('useAuth outside AuthProvider');
   return c;
+}
+
+/** Creates the forum profile for an existing Bakeri account from its shop (name + handle from the shop link). */
+async function memberFromShop(uid: string): Promise<Member | null> {
+  const { data: p } = await supabase.from('profiles').select('business_name, user_name, profile_slug').eq('id', uid).maybeSingle();
+  if (!p) return null;
+  const name = (p.business_name || p.user_name || '').trim();
+  let base = String(p.profile_slug || name).toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '').slice(0, 20);
+  if (base.length < 3) base = (base + '_bakes').slice(0, 20);
+  for (let i = 0; i < 6; i++) {
+    const suffix = i === 0 ? '' : String(i + 1);
+    const h = base.slice(0, 20 - suffix.length) + suffix;
+    if (HANDLE_RE.test(h) && (await handleAvailable(h))) return createMember(uid, h, name || null);
+  }
+  return null;
 }
 
 export function passwordRules(pw: string) {

@@ -74,6 +74,7 @@ export function Empty({ emoji, title, children }: { emoji: string; title: string
 
 export function Spinner() { return <div className="spinner" role="status" aria-label="Loading" />; }
 
-export function UserLink({ handle, className }: { handle: string; className?: string }) {
-  return <Link className={className ?? 'user-link'} to={`/u/${handle}`} onClick={(e) => e.stopPropagation()}>u/{handle}</Link>;
+/** Bakeri shops post under their shop name; forum-only accounts show u/handle. */
+export function UserLink({ handle, name, className }: { handle: string; name?: string | null; className?: string }) {
+  return <Link className={className ?? 'user-link'} to={`/u/${handle}`} onClick={(e) => e.stopPropagation()}>{name || `u/${handle}`}</Link>;
 }

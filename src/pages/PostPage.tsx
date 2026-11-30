@@ -122,7 +122,7 @@ export function PostPage() {
             <GroupIcon slug={post.group_slug} size={32} />
             <div className="meta-stack">
               <span><Link to={`/c/${post.group_slug}`} className="meta-group strong">c/{post.group_slug}</Link> <span className="dot">•</span> <span className="muted">{timeAgo(post.created_at)}</span>{post.edited_at && <span className="muted"> (edited)</span>}</span>
-              <span className="small"><UserLink handle={post.author_handle} />{post.shop_slug && <> · <a className="shop-link" href={shopURL(post.shop_slug)} target="_blank" rel="noreferrer"><IStore size={14} /> {post.shop_name}</a></>}</span>
+              <span className="small"><UserLink handle={post.author_handle} name={post.author_name} />{post.shop_slug && <> · <a className="shop-link" href={shopURL(post.shop_slug)} target="_blank" rel="noreferrer"><IStore size={14} /> Visit shop</a></>}</span>
             </div>
             <span className="grow" />
             {group && !joined.has(group.id) && <button className="btn btn-sm" onClick={() => toggleJoin(group.id)}>Join</button>}
@@ -236,7 +236,7 @@ function CommentItem({ c, ...props }: TreeProps & { c: Comment }) {
     <div className="comment">
       <div className="comment-head">
         <Avatar handle={c.author_handle} url={c.author_avatar} size={28} />
-        <UserLink handle={c.author_handle} className="user-link strong" />
+        <UserLink handle={c.author_handle} name={c.author_name} className="user-link strong" />
         {c.shop_slug && <a className="shop-badge" href={shopURL(c.shop_slug)} target="_blank" rel="noreferrer" title="Has a Bakeri shop"><IStore size={13} /> Shop</a>}
         <span className="dot">•</span><span className="muted small">{timeAgo(c.created_at)}</span>
       </div>
@@ -256,7 +256,7 @@ function CommentItem({ c, ...props }: TreeProps & { c: Comment }) {
                   { label: 'Delete', danger: true, onClick: () => props.onDelete(c) },
                 ] : [{ label: 'Report', onClick: () => props.onReport(c) }]} />
               </div>
-              {replying && <Composer placeholder={`Reply to u/${c.author_handle}`} submitLabel="Reply" autoFocus onCancel={() => setReplying(false)} onSubmit={async (b) => { await props.onReply(c.id)(b); setReplying(false); }} />}
+              {replying && <Composer placeholder={`Reply to ${c.author_name || `u/${c.author_handle}`}`} submitLabel="Reply" autoFocus onCancel={() => setReplying(false)} onSubmit={async (b) => { await props.onReply(c.id)(b); setReplying(false); }} />}
               <CommentTree {...props} parentId={c.id} depth={props.depth + 1} />
             </>
           )}
