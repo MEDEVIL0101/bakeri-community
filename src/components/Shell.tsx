@@ -50,8 +50,10 @@ function TopBar({ onMenu, navOpen }: { onMenu: () => void; navOpen: boolean }) {
     <header className="topbar">
       <button className="icon-btn menu-btn" onClick={onMenu} aria-label={navOpen ? 'Close menu' : 'Open menu'}>{navOpen ? <IClose /> : <IMenu />}</button>
       <Link to="/" className="brand" aria-label="Bakeri Community home">
-        <img src="/wordmark.png" alt="Bakeri" />
-        <span className="brand-tag">Community</span>
+        <span className="brand-stack">
+          <img src="/wordmark.png" alt="Bakeri" />
+          <span className="brand-line">The sweetest community online.</span>
+        </span>
       </Link>
       <form className={`search ${searchOpen ? 'open' : ''}`} onSubmit={search} role="search">
         <ISearch size={18} />
