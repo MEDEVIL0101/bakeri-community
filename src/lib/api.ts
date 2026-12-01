@@ -3,7 +3,8 @@ import type { RecipeSnap } from './recipes';
 
 export type Group = {
   id: string; name: string; slug: string; description: string; icon_name: string;
-  is_featured: boolean; member_count: number; created_at: string;
+  is_featured: boolean; member_count: number; created_at: string; emoji?: string | null;
+  sort_order?: number; is_listed?: boolean;
 };
 
 export type Post = {
@@ -12,11 +13,13 @@ export type Post = {
   title: string; body: string; photo_urls: string[] | null; score: number; comment_count: number;
   is_pinned: boolean; created_at: string; edited_at: string | null;
   recipe: RecipeSnap | null; save_count: number;
+  is_locked?: boolean; author_is_mod?: boolean; removed?: boolean;
 };
 
 export type Comment = {
   id: string; parent_id: string | null; author_id: string; author_handle: string; author_name: string | null;
   author_avatar: string | null; shop_slug: string | null; body: string; score: number; created_at: string;
+  author_is_mod?: boolean; removed?: boolean; removed_reason?: string | null;
 };
 
 export type Member = { user_id: string; handle: string; display_name: string | null; bio: string | null; avatar_url: string | null; created_at: string };
@@ -34,7 +37,7 @@ export function fetchGroups(): Promise<Group[]> {
   groupsCache ??= (async () =>
     check(await supabase
       .from('community_groups')
-      .select('id,name,slug,description,icon_name,is_featured,member_count,created_at')
+      .select('id,name,slug,description,icon_name,is_featured,member_count,created_at,emoji,sort_order,is_listed')
       .eq('is_listed', true)
       .order('is_featured', { ascending: false })
       .order('sort_order')
@@ -152,6 +155,8 @@ export async function createMember(userId: string, handle: string, displayName: 
 export async function updateMember(userId: string, patch: Partial<Pick<Member, 'display_name' | 'bio' | 'avatar_url'>>): Promise<Member> {
   return check(await supabase.from('community_members').update(patch).eq('user_id', userId).select('*').single()) as Member;
 }
+
+export function resetGroupsCache() { groupsCache = null; }
 
 export async function report(targetType: 'thread' | 'comment' | 'member' | 'message', targetId: string, reason: string) {
   const { data } = await supabase.auth.getUser();

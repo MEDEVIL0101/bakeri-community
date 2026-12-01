@@ -13,6 +13,8 @@ import { postPath, sharePost } from '../components/PostCard';
 import { RightRail, useToast } from '../components/Shell';
 import { IBack, IChevron, IComment, IDots, ISearch, IShare, IStore } from '../components/icons';
 import { CommunityAbout } from '../components/CommunityAbout';
+import { MUTE_DURATIONS, ReasonModal } from '../components/ReasonModal';
+import { modBan, modRemove, modSetFlag, REMOVE_REASONS, REPORT_REASONS } from '../lib/mod';
 import { useGroups } from '../components/useGroups';
 import { RecipeView, SaveRecipeButton } from '../components/Recipe';
 import { fetchSavedThreads, saveToBook } from '../lib/recipes';
@@ -67,7 +69,8 @@ export function PostPage() {
   const nav = useNavigate();
   const toast = useToast();
   const groups = useGroups();
-  const { user, requireMember } = useAuth();
+  const { user, requireMember, isModOf, refreshMod } = useAuth();
+  const [dialog, setDialog] = useState<null | { kind: 'remove' | 'mute' | 'report'; type: 'thread' | 'comment'; id: string; handle?: string }>(null);
   const [composing, setComposing] = useState(false);
   const [sort, setSort] = useState<CommentSort>('best');
   const [query, setQuery] = useState('');
@@ -118,11 +121,27 @@ export function PostPage() {
     await reloadComments();
   };
 
-  const reportItem = (type: 'thread' | 'comment', targetId: string) => requireMember('Sign up to report posts.', async () => {
-    const reason = window.prompt('What’s wrong with it? (spam, harassment, unsafe advice…)');
-    if (!reason?.trim()) return;
-    try { await report(type, targetId, reason.trim().slice(0, 500)); toast('Thanks, the team will take a look.'); } catch { toast('Couldn’t send that report.'); }
-  });
+  const reportItem = (type: 'thread' | 'comment', targetId: string) =>
+    requireMember('Sign up to report posts.', () => setDialog({ kind: 'report', type, id: targetId }));
+
+  const isMod = isModOf(group?.id);
+  const locked = !!post.is_locked;
+  const canComment = !locked || isMod;
+  const reloadPost = () => fetchPost(id).then((p) => p && setPost(p)).catch(() => {});
+  const modAct = async (fn: () => Promise<void>, msg: string) => {
+    try { await fn(); toast(msg); await Promise.all([reloadPost(), reloadComments()]); refreshMod(); }
+    catch (e) { toast((e as Error).message); }
+  };
+  const modItems = (type: 'thread' | 'comment', targetId: string, removed: boolean | undefined, handle: string | null, authorIsMod?: boolean) => isMod ? [
+    ...(type === 'thread' ? [
+      { label: post.is_pinned ? 'Unpin post' : 'Pin post', onClick: () => modAct(() => modSetFlag(post.id, 'pinned', !post.is_pinned), post.is_pinned ? 'Unpinned' : 'Pinned to the top of the community') },
+      { label: locked ? 'Unlock comments' : 'Lock comments', onClick: () => modAct(() => modSetFlag(post.id, 'locked', !locked), locked ? 'Comments unlocked' : 'Comments locked') },
+    ] : []),
+    removed
+      ? { label: type === 'thread' ? 'Restore post' : 'Restore comment', onClick: () => modAct(() => modRemove(type, targetId, '', false), 'Restored') }
+      : { label: type === 'thread' ? 'Remove post' : 'Remove comment', danger: true, onClick: () => setDialog({ kind: 'remove', type, id: targetId }) },
+    ...(handle && !authorIsMod && handle !== 'removed' ? [{ label: `Mute u/${handle}`, danger: true, onClick: () => setDialog({ kind: 'mute', type, id: targetId, handle }) }] : []),
+  ] : [];
 
   return (
     <div className="page-cols">
@@ -133,22 +152,32 @@ export function PostPage() {
             <GroupIcon slug={post.group_slug} size={32} />
             <div className="meta-stack">
               <span><Link to={`/c/${post.group_slug}`} className="meta-group strong">c/{post.group_slug}</Link> <span className="dot">•</span> <span className="muted">{timeAgo(post.created_at)}</span>{post.edited_at && <span className="muted"> (edited)</span>}</span>
-              <span className="small"><UserLink handle={post.author_handle} name={post.author_name} />{post.shop_slug && <> · <a className="shop-link" href={shopURL(post.shop_slug)} target="_blank" rel="noreferrer"><IStore size={14} /> Visit shop</a></>}</span>
+              <span className="small"><UserLink handle={post.author_handle} name={post.author_name} isMod={post.author_is_mod} />{post.shop_slug && <> · <a className="shop-link" href={shopURL(post.shop_slug)} target="_blank" rel="noreferrer"><IStore size={14} /> Visit shop</a></>}</span>
             </div>
             <span className="grow" />
-            <OwnerMenu items={isMine ? [
-              { label: 'Edit post', onClick: () => setEditing(true) },
-              { label: 'Delete post', danger: true, onClick: async () => { if (confirm('Delete this post?')) { await deletePost(post.id); nav(`/c/${post.group_slug}`); } } },
-            ] : [{ label: 'Report', onClick: () => reportItem('thread', post.id) }]} />
+            <OwnerMenu items={[
+              ...(isMine ? [
+                { label: 'Edit post', onClick: () => setEditing(true) },
+                { label: 'Delete post', danger: true, onClick: async () => { if (confirm('Delete this post?')) { await deletePost(post.id); nav(`/c/${post.group_slug}`); } } },
+              ] : [{ label: 'Report', onClick: () => reportItem('thread', post.id) }]),
+              ...modItems('thread', post.id, post.removed, isMine ? null : post.author_handle, post.author_is_mod),
+            ]} />
           </header>
+          {post.removed && (
+            <div className="mod-banner danger">
+              <strong>Removed by moderators.</strong> Only moderators can see this post.
+              <button className="link-btn" onClick={() => modAct(() => modRemove('thread', post.id, '', false), 'Post restored')}>Restore</button>
+            </div>
+          )}
           {editing ? (
             <EditPost post={post} onDone={(p) => { if (p) setPost(p); setEditing(false); }} />
           ) : (
             <>
               <h1 className="post-h1">{post.title}</h1>
-              {(post.recipe || post.is_pinned) && (
+              {(post.recipe || post.is_pinned || locked) && (
                 <div className="flairs">
                   {post.is_pinned && <span className="flair pin">Pinned</span>}
+                  {locked && <span className="flair lock">🔒 Locked</span>}
                   {post.recipe && <span className="flair recipe">Recipe</span>}
                 </div>
               )}
@@ -179,7 +208,12 @@ export function PostPage() {
         </article>
 
         <section className="comments">
-          {composing ? (
+          {locked && (
+            <div className="mod-banner">
+              🔒 <span><strong>Comments are locked.</strong> The moderators turned off new comments on this post.</span>
+            </div>
+          )}
+          {!canComment ? null : composing ? (
             <Composer placeholder="Join the conversation" autoFocus onCancel={() => setComposing(false)}
               onSubmit={async (b) => { await addComment(null)(b); setComposing(false); }} />
           ) : (
@@ -208,12 +242,29 @@ export function PostPage() {
             onEdit={async (c, body) => { await updateComment(c.id, body); await reloadComments(); }}
             onDelete={async (c) => { if (confirm('Delete this comment? Replies to it will be removed too.')) { await deleteComment(c.id); setPost({ ...post, comment_count: Math.max(0, post.comment_count - 1) }); await reloadComments(); } }}
             onReport={(c) => reportItem('comment', c.id)}
+            canReply={canComment} isMod={isMod} opId={post.author_id}
+            modItems={(c) => modItems('comment', c.id, c.removed, c.author_id === user?.id ? null : c.author_handle, c.author_is_mod)}
           />
         </section>
       </div>
       <RightRail>
         {group && <CommunityAbout group={group} />}
       </RightRail>
+      {dialog?.kind === 'report' && (
+        <ReasonModal title={dialog.type === 'thread' ? 'Report post' : 'Report comment'} intro="Reports go to the Bakeri Community team. The author won’t see who reported it."
+          reasons={REPORT_REASONS} confirmLabel="Send report" onClose={() => setDialog(null)}
+          onConfirm={async ({ reason }) => { await report(dialog.type, dialog.id, reason); toast('Thanks, the team will take a look.'); }} />
+      )}
+      {dialog?.kind === 'remove' && (
+        <ReasonModal title={dialog.type === 'thread' ? 'Remove post' : 'Remove comment'} intro="It disappears for everyone but moderators. You can restore it later."
+          reasons={REMOVE_REASONS} confirmLabel="Remove" danger onClose={() => setDialog(null)}
+          onConfirm={async ({ reason }) => { await modAct(() => modRemove(dialog.type, dialog.id, reason), 'Removed'); }} />
+      )}
+      {dialog?.kind === 'mute' && dialog.handle && (
+        <ReasonModal title={`Mute u/${dialog.handle}`} intro={`They can still read c/${post.group_slug}, but can’t post or comment there until the mute ends.`}
+          reasons={REMOVE_REASONS} durations={MUTE_DURATIONS} confirmLabel="Mute" danger onClose={() => setDialog(null)}
+          onConfirm={async ({ reason, days }) => { await modBan(dialog.handle!, post.group_slug, 'mute', days, reason); toast(`u/${dialog.handle} is muted`); }} />
+      )}
     </div>
   );
 }
@@ -278,8 +329,9 @@ function compareComments(sort: CommentSort) {
   };
 }
 
+type MenuItem = { label: string; onClick: () => void; danger?: boolean };
 type TreeProps = {
-  sort: CommentSort; query: string;
+  sort: CommentSort; query: string; canReply: boolean; opId: string; isMod: boolean; modItems: (c: Comment) => MenuItem[];
   comments: Comment[]; parentId: string | null; depth: number; me: string | null;
   mine: Record<string, number>; onVote: (id: string, v: -1 | 0 | 1) => void;
   onReply: (parentId: string | null) => (body: string) => Promise<void>;
@@ -306,31 +358,49 @@ function CommentItem({ c, ...props }: TreeProps & { c: Comment }) {
   const [editing, setEditing] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
   const { requireMember } = useAuth();
-  const isMine = props.me === c.author_id;
+  const isMine = !!props.me && props.me === c.author_id;
+  const hidden = c.removed && !props.isMod;   // members see a placeholder
   return (
-    <div className="comment" id={`c-${c.id}`}>
+    <div className={`comment ${c.removed ? 'is-removed' : ''}`} id={`c-${c.id}`}>
       <div className="comment-head">
-        <Avatar handle={c.author_handle} url={c.author_avatar} size={28} />
-        <UserLink handle={c.author_handle} name={c.author_name} className="user-link strong" />
-        {c.shop_slug && <a className="shop-badge" href={shopURL(c.shop_slug)} target="_blank" rel="noreferrer" title="Has a Bakeri shop"><IStore size={13} /> Shop</a>}
+        {hidden ? (
+          <>
+            <span className="avatar removed-avatar" style={{ width: 28, height: 28 }} aria-hidden>✕</span>
+            <span className="muted strong">[removed]</span>
+          </>
+        ) : (
+          <>
+            <Avatar handle={c.author_handle} url={c.author_avatar} size={28} />
+            <UserLink handle={c.author_handle} name={c.author_name} isMod={c.author_is_mod} className="user-link strong" />
+            {props.opId && c.author_id === props.opId && <span className="op-tag" title="Original poster">OP</span>}
+            {c.shop_slug && <a className="shop-badge" href={shopURL(c.shop_slug)} target="_blank" rel="noreferrer" title="Has a Bakeri shop"><IStore size={13} /> Shop</a>}
+          </>
+        )}
         <span className="dot">•</span><span className="muted small">{timeAgo(c.created_at)}</span>
+        {c.removed && props.isMod && <span className="removed-tag" title={c.removed_reason ?? undefined}>Removed{c.removed_reason ? ` · ${c.removed_reason}` : ''}</span>}
       </div>
       <div className="comment-body">
         <button className="thread-line" onClick={() => setCollapsed((v) => !v)} aria-label={collapsed ? 'Expand' : 'Collapse'} />
         <div className="comment-inner">
           {!collapsed && (
             <>
-              {editing
-                ? <Composer placeholder="" initial={c.body} submitLabel="Save" autoFocus onCancel={() => setEditing(false)} onSubmit={async (b) => { await props.onEdit(c, b); setEditing(false); }} />
-                : <RichText text={c.body} />}
-              <div className="comment-actions">
-                <VoteBar size="sm" score={c.score} mine={props.mine[c.id] ?? 0} onVote={(v) => props.onVote(c.id, v)} />
-                {props.depth < 6 && <button className="action-pill sm" onClick={() => requireMember('Sign up to reply.', () => setReplying(true))}><IComment size={16} /> Reply</button>}
-                <OwnerMenu items={isMine ? [
-                  { label: 'Edit', onClick: () => setEditing(true) },
-                  { label: 'Delete', danger: true, onClick: () => props.onDelete(c) },
-                ] : [{ label: 'Report', onClick: () => props.onReport(c) }]} />
-              </div>
+              {hidden ? <p className="removed-body">Removed by a moderator.</p>
+                : editing
+                  ? <Composer placeholder="" initial={c.body} submitLabel="Save" autoFocus onCancel={() => setEditing(false)} onSubmit={async (b) => { await props.onEdit(c, b); setEditing(false); }} />
+                  : <RichText text={c.body} />}
+              {!hidden && (
+                <div className="comment-actions">
+                  <VoteBar size="sm" score={c.score} mine={props.mine[c.id] ?? 0} onVote={(v) => props.onVote(c.id, v)} />
+                  {props.depth < 6 && props.canReply && !c.removed && <button className="action-pill sm" onClick={() => requireMember('Sign up to reply.', () => setReplying(true))}><IComment size={16} /> Reply</button>}
+                  <OwnerMenu items={[
+                    ...(isMine ? [
+                      { label: 'Edit', onClick: () => setEditing(true) },
+                      { label: 'Delete', danger: true, onClick: () => props.onDelete(c) },
+                    ] : [{ label: 'Report', onClick: () => props.onReport(c) }]),
+                    ...props.modItems(c),
+                  ]} />
+                </div>
+              )}
               {replying && <Composer placeholder={`Reply to ${c.author_name || `u/${c.author_handle}`}`} submitLabel="Reply" autoFocus onCancel={() => setReplying(false)} onSubmit={async (b) => { await props.onReply(c.id)(b); setReplying(false); }} />}
               <CommentTree {...props} parentId={c.id} depth={props.depth + 1} />
             </>

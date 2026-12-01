@@ -4,7 +4,7 @@ import { createMember, fetchShop, handleAvailable, HANDLE_RE } from '../lib/api'
 import { siteURL, supabase } from '../lib/supabase';
 import { IClose } from './icons';
 
-function Modal({ onClose, children, label }: { onClose?: () => void; children: React.ReactNode; label: string }) {
+export function Modal({ onClose, children, label }: { onClose?: () => void; children: React.ReactNode; label: string }) {
   useEffect(() => {
     const k = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose?.(); };
     window.addEventListener('keydown', k);

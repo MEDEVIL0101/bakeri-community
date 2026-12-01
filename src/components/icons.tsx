@@ -31,3 +31,6 @@ export const IMail = (p: P) => <svg {...base(p)}><rect x="3" y="5" width="18" he
 export const IGlobe = (p: P) => <svg {...base(p)}><circle cx="12" cy="12" r="9" /><path d="M3 12h18M12 3c2.5 2.6 3.8 5.6 3.8 9s-1.3 6.4-3.8 9c-2.5-2.6-3.8-5.6-3.8-9S9.5 5.6 12 3Z" /></svg>;
 export const ICake = (p: P) => <svg {...base(p)}><path d="M4 20h16M5 20v-7a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v7" /><path d="M5 15c1.2 1 2.3 1 3.5 0s2.3-1 3.5 0 2.3 1 3.5 0 2.3-1 3.5 0M12 11V8M12 5.5v.01" /></svg>;
 export const IBook = (p: P) => <svg {...base(p)}><path d="M5 4.5A1.5 1.5 0 0 1 6.5 3H19v15H6.5A1.5 1.5 0 0 0 5 19.5v-15Z" /><path d="M5 19.5A1.5 1.5 0 0 0 6.5 21H19v-3M9 7h6" /></svg>;
+export const IChat = (p: P) => <svg {...base(p)}><path d="M12 3.5c4.7 0 8.5 3.4 8.5 7.6s-3.8 7.6-8.5 7.6c-1 0-2-.2-2.9-.5L4.5 20l1.1-3.6C4.3 15 3.5 13.1 3.5 11.1c0-4.2 3.8-7.6 8.5-7.6Z" /><path d="M8.5 11.2h.01M12 11.2h.01M15.5 11.2h.01" strokeWidth="2.6" /></svg>;
+export const IBell = (p: P) => <svg {...base(p)}><path d="M6 16.5V11a6 6 0 1 1 12 0v5.5l1.5 2h-15l1.5-2Z" /><path d="M10 20.5a2.2 2.2 0 0 0 4 0" /></svg>;
+export const IShield = (p: P) => <svg {...base(p)}><path d="M12 3 5 5.8v5.4c0 4.4 2.9 8.2 7 9.8 4.1-1.6 7-5.4 7-9.8V5.8L12 3Z" /><path d="m9 12 2 2 4-4" /></svg>;

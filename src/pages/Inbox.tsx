@@ -26,21 +26,27 @@ function SignedOut() {
   );
 }
 
-export function InboxPage() {
+export function InboxPage({ tab: forced }: { tab?: 'notifications' | 'messages' }) {
   const { user, ready } = useAuth();
-  const [params, setParams] = useSearchParams();
-  const tab = params.get('tab') === 'messages' ? 'messages' : 'notifications';
-  const { unread } = useInbox();
+  const [params] = useSearchParams();
+  const nav = useNavigate();
+  const tab = forced ?? (params.get('tab') === 'messages' ? 'messages' : 'notifications');
+  const { unread, refresh } = useInbox();
   if (!ready) return <Spinner />;
   if (!user) return <SignedOut />;
   return (
     <div className="narrow-col">
-      <h1 className="page-title">Inbox</h1>
+      <div className="inbox-title">
+        <h1 className="page-title">{tab === 'messages' ? 'Messages' : 'Notifications'}</h1>
+        {tab === 'notifications' && unread.notifications > 0 && (
+          <button className="link-btn strong-link" onClick={() => markNoticesRead().then(() => { refresh(); window.dispatchEvent(new Event('notices-read')); })}>Mark all as read</button>
+        )}
+      </div>
       <div className="tabs" role="tablist">
-        <button role="tab" aria-selected={tab === 'notifications'} className={tab === 'notifications' ? 'on' : ''} onClick={() => setParams({})}>
+        <button role="tab" aria-selected={tab === 'notifications'} className={tab === 'notifications' ? 'on' : ''} onClick={() => nav('/notifications')}>
           Notifications {unread.notifications > 0 && <span className="count">{unread.notifications}</span>}
         </button>
-        <button role="tab" aria-selected={tab === 'messages'} className={tab === 'messages' ? 'on' : ''} onClick={() => setParams({ tab: 'messages' })}>
+        <button role="tab" aria-selected={tab === 'messages'} className={tab === 'messages' ? 'on' : ''} onClick={() => nav('/messages')}>
           Messages {unread.messages > 0 && <span className="count">{unread.messages}</span>}
         </button>
       </div>
@@ -58,9 +64,11 @@ function Notifications() {
     fetchNotices().then((n) => {
       if (!live) return;
       setItems(n);
-      if (n.some((x) => !x.read_at)) setTimeout(() => markNoticesRead().then(refresh).catch(() => {}), 1200);
+      if (n.some((x) => !x.read_at)) setTimeout(() => markNoticesRead().then(refresh).catch(() => {}), 4000);
     }).catch(() => setItems([]));
-    return () => { live = false; };
+    const onRead = () => setItems((xs) => xs?.map((x) => ({ ...x, read_at: x.read_at ?? new Date().toISOString() })) ?? xs);
+    window.addEventListener('notices-read', onRead);
+    return () => { live = false; window.removeEventListener('notices-read', onRead); };
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (!items) return <Spinner />;
@@ -167,7 +175,7 @@ export function ConversationPage() {
   if (!ready) return <Spinner />;
   if (!user) return <SignedOut />;
   if (convo === undefined) return <Spinner />;
-  if (convo === null) return <Empty emoji="🫥" title="Conversation not found"><Link to="/inbox?tab=messages">Back to messages</Link></Empty>;
+  if (convo === null) return <Empty emoji="🫥" title="Conversation not found"><Link to="/messages">Back to messages</Link></Empty>;
 
   async function send(e: FormEvent) {
     e.preventDefault();
@@ -195,7 +203,7 @@ export function ConversationPage() {
   return (
     <div className="narrow-col chat">
       <header className="chat-head">
-        <button className="icon-btn" onClick={() => nav('/inbox?tab=messages')} aria-label="Back"><IBack /></button>
+        <button className="icon-btn" onClick={() => nav('/messages')} aria-label="Back"><IBack /></button>
         <Avatar handle={convo.other_handle ?? '?'} url={convo.other_avatar} size={36} />
         <div className="grow">
           {convo.other_handle ? <Link to={`/u/${convo.other_handle}`} className="strong">{nameOf(convo)}</Link> : <strong>{nameOf(convo)}</strong>}

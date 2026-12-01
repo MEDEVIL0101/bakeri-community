@@ -5,10 +5,11 @@ import { MAIN_SITE } from '../lib/supabase';
 import { clearRecent, compact, readRecent, type RecentPost } from '../lib/format';
 import { AuthModal, HandleModal } from './AuthModals';
 import { Avatar, GroupIcon } from './bits';
-import { IChevron, IClose, ICompass, IFlame, IHome, IInbox, IMenu, IPlus, ISearch, ISpark, IStore, ITrophy, IUser } from './icons';
+import { IBell, IChat, IChevron, IClose, ICompass, IFlame, IHome, IMenu, IPlus, ISearch, ISpark, IShield, IStore, ITrophy, IUser } from './icons';
 import { fetchMyStreak, fetchNotices, fetchUnread, type Unread } from '../lib/social';
 import { badgeDef } from '../lib/badges';
 import { useGroups } from './useGroups';
+import { DEMO, exitDemo } from '../demo/flag';
 
 const ToastCtx = createContext<(m: string) => void>(() => {});
 export const useToast = () => useContext(ToastCtx);
@@ -87,6 +88,12 @@ export function Shell() {
       <AuthModal />
       <HandleModal />
       {toast && <div className="toast" role="status">{toast}</div>}
+      {DEMO && (
+        <div className="demo-pill" role="note">
+          <strong>Demo</strong> <span className="demo-text">Sample content, nothing is saved</span>
+          <button onClick={exitDemo}>Exit</button>
+        </div>
+      )}
     </InboxCtx.Provider>
     </ToastCtx.Provider>
   );
@@ -94,6 +101,7 @@ export function Shell() {
 
 function TopBar({ onMenu, navOpen }: { onMenu: () => void; navOpen: boolean }) {
   const { user, requireMember } = useAuth();
+  const { unread } = useInbox();
   const nav = useNavigate();
   const [params] = useSearchParams();
   const [q, setQ] = useState(params.get('q') ?? '');
@@ -120,24 +128,23 @@ function TopBar({ onMenu, navOpen }: { onMenu: () => void; navOpen: boolean }) {
       </form>
       <div className="top-actions">
         <button className="icon-btn search-toggle" onClick={() => setSearchOpen((o) => !o)} aria-label="Search"><ISearch /></button>
+        {user && <HeaderIcon to="/messages" label="Messages" count={unread.messages}><IChat size={23} /></HeaderIcon>}
         <button className="create-btn" onClick={() => requireMember('Sign up to start a post.', () => nav('/submit'))}>
           <IPlus size={20} /> <span>Create</span>
         </button>
-        {user && <InboxButton />}
+        {user && <HeaderIcon to="/notifications" label="Notifications" count={unread.notifications}><IBell size={23} /></HeaderIcon>}
         {user ? <UserMenu /> : <GuestMenu />}
       </div>
     </header>
   );
 }
 
-function InboxButton() {
-  const { unread } = useInbox();
-  const total = unread.messages + unread.notifications;
+function HeaderIcon({ to, label, count, children }: { to: string; label: string; count: number; children: ReactNode }) {
   return (
-    <Link to={unread.messages && !unread.notifications ? '/inbox?tab=messages' : '/inbox'} className="icon-btn inbox-btn" aria-label={total ? `Inbox, ${total} unread` : 'Inbox'}>
-      <IInbox size={22} />
-      {total > 0 && <span className="inbox-count">{total > 99 ? '99+' : total}</span>}
-    </Link>
+    <NavLink to={to} className="icon-btn inbox-btn" aria-label={count ? `${label}, ${count} unread` : label} title={label}>
+      {children}
+      {count > 0 && <span className="inbox-count">{count > 99 ? '99+' : count}</span>}
+    </NavLink>
   );
 }
 
@@ -193,7 +200,7 @@ function UserMenu() {
         <div className="menu" onClick={() => setOpen(false)}>
           {member && <Link to={`/u/${member.handle}`} className="menu-item"><IUser size={18} /> View profile <span className="muted small">u/{member.handle}</span></Link>}
           {member && <Link to={`/u/${member.handle}#badges`} className="menu-item"><span className="nav-emoji">🏅</span> Badges{streak > 0 && <span className="muted small">🔥 {streak}-day streak</span>}</Link>}
-          <Link to="/inbox" className="menu-item"><IInbox size={18} /> Inbox</Link>
+          <Link to="/messages" className="menu-item"><IChat size={18} /> Messages</Link>
           <Link to="/recipes" className="menu-item"><span className="nav-emoji">📖</span> My recipe book</Link>
           <a href={`${MAIN_SITE}/app/`} className="menu-item"><IStore size={18} /> Your Bakeri shop</a>
           <button className="menu-item" onClick={signOut}>Log out</button>
@@ -217,7 +224,8 @@ function Section({ title, children, defaultOpen = true }: { title: string; child
 
 function LeftNav() {
   const groups = useGroups();
-  const { joined, user } = useAuth();
+  const { joined, user, mod } = useAuth();
+  const isMod = mod.is_admin || mod.site_wide || mod.group_ids.length > 0;
   const mine = groups.filter((g) => joined.has(g.id));
   const others = groups.filter((g) => !joined.has(g.id));
   return (
@@ -227,7 +235,10 @@ function LeftNav() {
       <NavLink to="/new" className="nav-item"><ISpark /> New</NavLink>
       <NavLink to="/top" className="nav-item"><ITrophy /> Top</NavLink>
       <NavLink to="/communities" className="nav-item"><ICompass /> Explore</NavLink>
-      {user && <NavLink to="/inbox" className="nav-item"><IInbox /> Inbox</NavLink>}
+      {user && <NavLink to="/messages" className="nav-item"><IChat /> Messages</NavLink>}
+      {isMod && (
+        <NavLink to="/mod" className="nav-item"><IShield /> Mod tools{mod.open_reports > 0 && <span className="nav-count">{mod.open_reports}</span>}</NavLink>
+      )}
       {user && <NavLink to="/recipes" className="nav-item"><span className="nav-emoji">📖</span> My recipe book</NavLink>}
       <hr />
       {user && mine.length > 0 && (

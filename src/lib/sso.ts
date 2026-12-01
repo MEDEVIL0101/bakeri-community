@@ -1,4 +1,5 @@
 import { supabase } from './supabase';
+import { DEMO } from '../demo/flag';
 
 /**
  * Sign in automatically when the visitor is already signed in on bakeriapp.com.
@@ -18,7 +19,7 @@ function optedOut() {
 }
 
 export function trySso(timeoutMs = 5000): Promise<boolean> {
-  if (window.location.origin !== 'https://community.bakeriapp.com' || optedOut()) return Promise.resolve(false);
+  if (DEMO || window.location.origin !== 'https://community.bakeriapp.com' || optedOut()) return Promise.resolve(false);
   return new Promise((resolve) => {
     const nonce = crypto.randomUUID();
     const iframe = document.createElement('iframe');

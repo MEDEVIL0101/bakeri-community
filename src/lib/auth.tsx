@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState, t
 import type { Session, User } from '@supabase/supabase-js';
 import { supabase } from './supabase';
 import { setSsoOptOut, trySso } from './sso';
+import { fetchModStatus, NO_MOD, type ModStatus } from './mod';
 import { createMember, fetchJoined, fetchMember, handleAvailable, HANDLE_RE, setJoined, type Member } from './api';
 
 export type AuthMode = 'signup' | 'login' | 'forgot';
@@ -27,6 +28,10 @@ type Ctx = {
   /** Run `fn` only for a signed-in member; otherwise prompt sign-up / username. */
   requireMember: (reason: string, fn: (user: User, member: Member) => void) => void;
   signOut: () => Promise<void>;
+  mod: ModStatus;
+  /** True for site admins/mods, or mods of this community. */
+  isModOf: (groupId: string | null | undefined) => boolean;
+  refreshMod: () => void;
 };
 
 const AuthCtx = createContext<Ctx | null>(null);
@@ -40,6 +45,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [authMode, setAuthMode] = useState<AuthMode | null>(null);
   const [authReason, setAuthReason] = useState<string | null>(null);
   const [handleDismissed, setHandleDismissed] = useState(false);
+  const [mod, setMod] = useState<ModStatus>(NO_MOD);
 
   useEffect(() => {
     // Signed in on bakeriapp.com? Then sign in here too before we call auth "ready".
@@ -77,6 +83,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return () => { cancelled = true; };
   }, [uid]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  const refreshMod = useCallback(() => {
+    if (!uid) { setMod(NO_MOD); return; }
+    fetchModStatus().then(setMod).catch(() => setMod(NO_MOD));
+  }, [uid]);
+  useEffect(() => { refreshMod(); }, [refreshMod, member?.user_id]);
+  const isModOf = useCallback((gid: string | null | undefined) =>
+    mod.site_wide || mod.is_admin || (!!gid && mod.group_ids.includes(gid)), [mod]);
+
   const openAuth = useCallback((mode: AuthMode = 'signup', reason?: string) => {
     setAuthMode(mode); setAuthReason(reason ?? null);
   }, []);
@@ -103,7 +117,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     dismissHandle: () => setHandleDismissed(true),
     requireMember,
     signOut: async () => { setSsoOptOut(true); await supabase.auth.signOut({ scope: 'local' }); },
-  }), [ready, session, user, member, joined, toggleJoin, authMode, authReason, openAuth, memberLoaded, handleDismissed, requireMember]);
+    mod, isModOf, refreshMod,
+  }), [mod, isModOf, refreshMod, ready, session, user, member, joined, toggleJoin, authMode, authReason, openAuth, memberLoaded, handleDismissed, requireMember]);
 
   return <AuthCtx.Provider value={value}>{children}</AuthCtx.Provider>;
 }

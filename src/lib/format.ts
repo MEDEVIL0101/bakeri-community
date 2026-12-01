@@ -22,8 +22,13 @@ const ICONS: [RegExp, string][] = [
 ];
 const TINTS = ['#fde3ea', '#e0f6f4', '#f1e4f3', '#e6eefc', '#fbf1d8'];
 
+const customEmoji = new Map<string, string>();
+/** Communities can set their own emoji (mod tools); that wins over the slug guess. */
+export function setGroupEmojis(groups: { slug: string; emoji?: string | null }[]) {
+  for (const g of groups) { if (g.emoji) customEmoji.set(g.slug, g.emoji); else customEmoji.delete(g.slug); }
+}
 export function groupIcon(slug: string): { emoji: string; tint: string } {
-  const emoji = ICONS.find(([re]) => re.test(slug))?.[1] ?? '🧁';
+  const emoji = customEmoji.get(slug) ?? ICONS.find(([re]) => re.test(slug))?.[1] ?? '🧁';
   let h = 0; for (const c of slug) h = (h * 31 + c.charCodeAt(0)) >>> 0;
   return { emoji, tint: TINTS[h % TINTS.length] };
 }

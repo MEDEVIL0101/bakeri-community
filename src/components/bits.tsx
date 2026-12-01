@@ -75,6 +75,20 @@ export function Empty({ emoji, title, children }: { emoji: string; title: string
 export function Spinner() { return <div className="spinner" role="status" aria-label="Loading" />; }
 
 /** Bakeri shops post under their shop name; forum-only accounts show u/handle. */
-export function UserLink({ handle, name, className }: { handle: string; name?: string | null; className?: string }) {
-  return <Link className={className ?? 'user-link'} to={`/u/${handle}`} onClick={(e) => e.stopPropagation()}>{name || `u/${handle}`}</Link>;
+export function UserLink({ handle, name, className, isMod }: { handle: string; name?: string | null; className?: string; isMod?: boolean }) {
+  return (
+    <>
+      <Link className={className ?? 'user-link'} to={`/u/${handle}`} onClick={(e) => e.stopPropagation()}>{name || `u/${handle}`}</Link>
+      {isMod && <ModTag />}
+    </>
+  );
+}
+
+export function ModTag() {
+  return (
+    <span className="mod-tag" title="Bakeri Community moderator">
+      <svg width="11" height="11" viewBox="0 0 24 24" aria-hidden><path d="M12 2 4 5v6c0 5 3.4 9.4 8 11 4.6-1.6 8-6 8-11V5l-8-3Z" fill="currentColor" /></svg>
+      MOD
+    </span>
+  );
 }
