@@ -165,7 +165,7 @@ export function PostPage() {
           </header>
           {post.is_sample && (
             <div className="mod-banner sample">
-              <strong>Sample post.</strong> Only moderators can see it. Remove all samples from Mod tools → Communities.
+              <strong>Sample post.</strong> Example content for testing the forum. It’ll be removed before launch.
             </div>
           )}
           {post.removed && (

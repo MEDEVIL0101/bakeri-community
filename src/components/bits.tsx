@@ -98,5 +98,5 @@ export function ModTag() {
 
 /** Team-only preview content. Real members never see it. */
 export function SampleTag() {
-  return <span className="sample-tag" title="Sample content: only moderators can see this">SAMPLE</span>;
+  return <span className="sample-tag" title="Sample content for testing, removed before launch">SAMPLE</span>;
 }
