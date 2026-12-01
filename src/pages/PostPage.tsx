@@ -11,7 +11,8 @@ import { useVotes } from '../lib/useVotes';
 import { Avatar, Empty, GroupIcon, Photos, RichText, Spinner, UserLink, VoteBar } from '../components/bits';
 import { postPath, sharePost } from '../components/PostCard';
 import { RightRail, useToast } from '../components/Shell';
-import { IBack, IComment, IDots, IShare, IStore } from '../components/icons';
+import { IBack, IChevron, IComment, IDots, ISearch, IShare, IStore } from '../components/icons';
+import { CommunityAbout } from '../components/CommunityAbout';
 import { useGroups } from '../components/useGroups';
 import { RecipeView, SaveRecipeButton } from '../components/Recipe';
 import { fetchSavedThreads, saveToBook } from '../lib/recipes';
@@ -66,7 +67,10 @@ export function PostPage() {
   const nav = useNavigate();
   const toast = useToast();
   const groups = useGroups();
-  const { user, joined, toggleJoin, requireMember, openAuth } = useAuth();
+  const { user, requireMember } = useAuth();
+  const [composing, setComposing] = useState(false);
+  const [sort, setSort] = useState<CommentSort>('best');
+  const [query, setQuery] = useState('');
   const [post, setPost] = useState<Post | null | undefined>(undefined);
   const [comments, setComments] = useState<Comment[]>([]);
   const [editing, setEditing] = useState(false);
@@ -132,7 +136,6 @@ export function PostPage() {
               <span className="small"><UserLink handle={post.author_handle} name={post.author_name} />{post.shop_slug && <> · <a className="shop-link" href={shopURL(post.shop_slug)} target="_blank" rel="noreferrer"><IStore size={14} /> Visit shop</a></>}</span>
             </div>
             <span className="grow" />
-            {group && !joined.has(group.id) && <button className="btn btn-sm" onClick={() => toggleJoin(group.id)}>Join</button>}
             <OwnerMenu items={isMine ? [
               { label: 'Edit post', onClick: () => setEditing(true) },
               { label: 'Delete post', danger: true, onClick: async () => { if (confirm('Delete this post?')) { await deletePost(post.id); nav(`/c/${post.group_slug}`); } } },
@@ -143,6 +146,12 @@ export function PostPage() {
           ) : (
             <>
               <h1 className="post-h1">{post.title}</h1>
+              {(post.recipe || post.is_pinned) && (
+                <div className="flairs">
+                  {post.is_pinned && <span className="flair pin">Pinned</span>}
+                  {post.recipe && <span className="flair recipe">Recipe</span>}
+                </div>
+              )}
               {post.photo_urls?.length ? <Photos urls={post.photo_urls} /> : null}
               {post.body && <RichText text={post.body} />}
               {post.recipe && (
@@ -170,13 +179,29 @@ export function PostPage() {
         </article>
 
         <section className="comments">
-          {user ? (
-            <Composer placeholder="Join the conversation" onSubmit={addComment(null)} />
+          {composing ? (
+            <Composer placeholder="Join the conversation" autoFocus onCancel={() => setComposing(false)}
+              onSubmit={async (b) => { await addComment(null)(b); setComposing(false); }} />
           ) : (
-            <button className="join-convo" onClick={() => openAuth('signup', 'Sign up to comment. It’s free.')}>Join the conversation</button>
+            <button className="join-convo" onClick={() => requireMember('Sign up to comment. It’s free.', () => setComposing(true))}>Join the conversation</button>
+          )}
+          {comments.length > 0 && (
+            <div className="comment-tools">
+              <SortMenu value={sort} onChange={setSort} />
+              <label className="comment-search">
+                <ISearch size={16} />
+                <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search comments" aria-label="Search comments" />
+              </label>
+            </div>
           )}
           {comments.length === 0 && <p className="muted center no-comments">No comments yet. Be the first to share your thoughts.</p>}
+          {query.trim() && (() => {
+            const q = query.trim().toLowerCase();
+            const n = comments.filter((c) => c.body.toLowerCase().includes(q) || (c.author_name ?? c.author_handle).toLowerCase().includes(q)).length;
+            return <p className="muted small search-note">{n ? `${n} ${n === 1 ? 'comment matches' : 'comments match'} “${query.trim()}”` : `No comments match “${query.trim()}”`} · <button className="link-btn" onClick={() => setQuery('')}>Clear</button></p>;
+          })()}
           <CommentTree
+            sort={sort} query={query.trim().toLowerCase()}
             comments={comments} parentId={null} depth={0} me={user?.id ?? null}
             mine={commentVotes.mine} onVote={commentVotes.vote}
             onReply={addComment}
@@ -187,13 +212,7 @@ export function PostPage() {
         </section>
       </div>
       <RightRail>
-        {group && (
-          <div className="rail-card about-card">
-            <Link to={`/c/${group.slug}`} className="about-link"><GroupIcon slug={group.slug} size={36} /> <strong>c/{group.slug}</strong></Link>
-            <p>{group.description}</p>
-            <button className={`btn btn-block ${joined.has(group.id) ? 'btn-outline' : ''}`} onClick={() => toggleJoin(group.id)}>{joined.has(group.id) ? 'Joined' : 'Join'}</button>
-          </div>
-        )}
+        {group && <CommunityAbout group={group} />}
       </RightRail>
     </div>
   );
@@ -219,7 +238,48 @@ function EditPost({ post, onDone }: { post: Post; onDone: (p: Post | null) => vo
   );
 }
 
+type CommentSort = 'best' | 'top' | 'new' | 'old';
+const SORTS: { id: CommentSort; label: string }[] = [
+  { id: 'best', label: 'Best' }, { id: 'top', label: 'Top' }, { id: 'new', label: 'New' }, { id: 'old', label: 'Old' },
+];
+
+function SortMenu({ value, onChange }: { value: CommentSort; onChange: (s: CommentSort) => void }) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const close = (e: MouseEvent) => { if (!ref.current?.contains(e.target as Node)) setOpen(false); };
+    document.addEventListener('mousedown', close);
+    return () => document.removeEventListener('mousedown', close);
+  }, []);
+  return (
+    <div className="sort-menu" ref={ref}>
+      <span className="muted small">Sort by:</span>
+      <button className="sort-btn" onClick={() => setOpen((o) => !o)} aria-expanded={open}>
+        {SORTS.find((s) => s.id === value)?.label} <IChevron size={15} />
+      </button>
+      {open && (
+        <div className="menu left">
+          {SORTS.map((s) => <button key={s.id} className={`menu-item ${s.id === value ? 'on' : ''}`} onClick={() => { onChange(s.id); setOpen(false); }}>{s.label}</button>)}
+        </div>
+      )}
+    </div>
+  );
+}
+
+const ts = (c: Comment) => new Date(c.created_at).getTime();
+/** Best = votes, with a small boost for recent comments so new replies get seen. */
+function compareComments(sort: CommentSort) {
+  return (a: Comment, b: Comment) => {
+    if (sort === 'new') return ts(b) - ts(a);
+    if (sort === 'old') return ts(a) - ts(b);
+    if (sort === 'top') return b.score - a.score || ts(a) - ts(b);
+    const hot = (c: Comment) => c.score + Math.max(0, 1 - (Date.now() - ts(c)) / (6 * 3600e3));
+    return hot(b) - hot(a) || ts(a) - ts(b);
+  };
+}
+
 type TreeProps = {
+  sort: CommentSort; query: string;
   comments: Comment[]; parentId: string | null; depth: number; me: string | null;
   mine: Record<string, number>; onVote: (id: string, v: -1 | 0 | 1) => void;
   onReply: (parentId: string | null) => (body: string) => Promise<void>;
@@ -228,7 +288,15 @@ type TreeProps = {
 };
 
 function CommentTree(props: TreeProps) {
-  const kids = props.comments.filter((c) => c.parent_id === props.parentId);
+  if (props.query) {
+    // Searching: a flat list of matching comments, no threading.
+    if (props.parentId !== null) return null;
+    const hits = props.comments
+      .filter((c) => c.body.toLowerCase().includes(props.query) || (c.author_name ?? c.author_handle).toLowerCase().includes(props.query))
+      .sort(compareComments(props.sort));
+    return hits.length ? <div className="comment-list">{hits.map((c) => <CommentItem key={c.id} c={c} {...props} />)}</div> : null;
+  }
+  const kids = props.comments.filter((c) => c.parent_id === props.parentId).sort(compareComments(props.sort));
   if (!kids.length) return null;
   return <div className={props.depth ? 'replies' : 'comment-list'}>{kids.map((c) => <CommentItem key={c.id} c={c} {...props} />)}</div>;
 }

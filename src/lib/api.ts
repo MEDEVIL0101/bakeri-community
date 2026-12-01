@@ -3,7 +3,7 @@ import type { RecipeSnap } from './recipes';
 
 export type Group = {
   id: string; name: string; slug: string; description: string; icon_name: string;
-  is_featured: boolean; member_count: number;
+  is_featured: boolean; member_count: number; created_at: string;
 };
 
 export type Post = {
@@ -34,7 +34,7 @@ export function fetchGroups(): Promise<Group[]> {
   groupsCache ??= (async () =>
     check(await supabase
       .from('community_groups')
-      .select('id,name,slug,description,icon_name,is_featured,member_count')
+      .select('id,name,slug,description,icon_name,is_featured,member_count,created_at')
       .eq('is_listed', true)
       .order('is_featured', { ascending: false })
       .order('sort_order')
@@ -174,4 +174,10 @@ async function downscale(file: File, max: number): Promise<Blob> {
   canvas.height = Math.round(bmp.height * scale);
   canvas.getContext('2d')!.drawImage(bmp, 0, 0, canvas.width, canvas.height);
   return new Promise((resolve, reject) => canvas.toBlob((b) => (b ? resolve(b) : reject(new Error('Could not read that photo.'))), 'image/jpeg', 0.85));
+}
+
+export type GroupStats = { members: number; posts: number; active_week: number };
+export async function fetchGroupStats(slug: string): Promise<GroupStats | null> {
+  const rows = check(await supabase.rpc('community_group_stats', { p_slug: slug })) as GroupStats[];
+  return rows[0] ?? null;
 }

@@ -7,6 +7,7 @@ import { Empty, GroupIcon, Spinner } from '../components/bits';
 import { RightRail } from '../components/Shell';
 import { IPlus } from '../components/icons';
 import { useGroups } from '../components/useGroups';
+import { CommunityAbout } from '../components/CommunityAbout';
 import { FeedList, useFeed } from './Feed';
 
 export function CommunityPage() {
@@ -52,11 +53,7 @@ export function CommunityPage() {
           } />
         </div>
         <RightRail>
-          <div className="rail-card about-card">
-            <h3>{group.name}</h3>
-            <p>{group.description}</p>
-            <div className="stat"><strong>{compact(group.member_count)}</strong><span className="muted small">{group.member_count === 1 ? 'member' : 'members'}</span></div>
-          </div>
+          <CommunityAbout group={group} showJoin={false} />
         </RightRail>
       </div>
     </>
