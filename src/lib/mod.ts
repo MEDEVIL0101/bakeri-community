@@ -74,12 +74,19 @@ export async function upsertGroup(g: { id: string | null; name: string; slug: st
 export async function sampleCount(): Promise<number> {
   return (check(await supabase.rpc('community_sample_count')) as number) ?? 0;
 }
+export async function samplesPublic(): Promise<boolean> {
+  return !!check(await supabase.rpc('community_samples_public'));
+}
+export async function setSamplesPublic(on: boolean) {
+  check(await supabase.rpc('community_admin_set_samples_public', { p_on: on }));
+}
 export async function clearSamples(): Promise<number> {
   return (check(await supabase.rpc('community_admin_clear_samples')) as number) ?? 0;
 }
 
 const VERBS: Record<string, string> = {
   clear_samples: 'removed sample content:',
+  samples_public_on: 'showed sample content to everyone', samples_public_off: 'hid sample content from members',
   remove: 'removed', restore: 'restored', pinned: 'pinned', unpinned: 'unpinned', locked: 'locked', unlocked: 'unlocked',
   mute: 'muted', ban: 'banned', lift_mute: 'unmuted', lift_ban: 'unbanned', report_dismissed: 'dismissed reports on',
   report_actioned: 'actioned reports on', report_open: 'reopened reports on', create_community: 'created community',

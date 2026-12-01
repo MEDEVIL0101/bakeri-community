@@ -3,7 +3,7 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../lib/auth';
 import { timeAgo } from '../lib/format';
 import {
-  clearSamples, fetchAllGroups, fetchBans, sampleCount, fetchModLog, fetchQueue, fetchTeam, firstReportId, modBan, modLiftBan, modRemove, modResolveReport,
+  clearSamples, fetchAllGroups, fetchBans, sampleCount, samplesPublic, setSamplesPublic, fetchModLog, fetchQueue, fetchTeam, firstReportId, modBan, modLiftBan, modRemove, modResolveReport,
   REMOVE_REASONS, setModerator, upsertGroup, verb, type BanRow, type GroupRow, type LogEntry, type QueueItem, type TeamRow,
 } from '../lib/mod';
 import { Empty, GroupIcon, ModTag, Spinner } from '../components/bits';
@@ -231,15 +231,23 @@ function Communities() {
   const [draft, setDraft] = useState<Draft | null>(null);
   const [samples, setSamples] = useState(0);
   const [confirming, setConfirming] = useState(false);
+  const [isPublic, setIsPublic] = useState(false);
   const load = () => fetchAllGroups().then(setRows).catch(() => setRows([]));
-  useEffect(() => { load(); sampleCount().then(setSamples).catch(() => {}); }, []);
+  useEffect(() => { load(); sampleCount().then(setSamples).catch(() => {}); samplesPublic().then(setIsPublic).catch(() => {}); }, []);
   return (
     <>
       {samples > 0 && (
         <div className="card sample-card">
           <div>
             <h3>Sample content <span className="sample-tag">SAMPLE</span></h3>
-            <p className="muted small">{samples} sample posts with comments, visible only to moderators and admins. They don’t count toward stats, karma or badges.</p>
+            <p className="muted small">{samples} sample posts with comments. Always labelled SAMPLE, and they don’t count toward stats, karma or badges.</p>
+            <label className="check-field sample-toggle">
+              <input type="checkbox" checked={isPublic} onChange={async (e) => {
+                const on = e.target.checked;
+                try { await setSamplesPublic(on); setIsPublic(on); toast(on ? 'Everyone can see sample content' : 'Sample content is team-only again'); } catch (err) { toast((err as Error).message); }
+              }} />
+              <span>Show to everyone <em className="muted">(turn off before launch)</em></span>
+            </label>
           </div>
           {confirming ? (
             <div className="queue-actions">
