@@ -132,7 +132,7 @@ export function PostPage() {
     try { await fn(); toast(msg); await Promise.all([reloadPost(), reloadComments()]); refreshMod(); }
     catch (e) { toast((e as Error).message); }
   };
-  const modItems = (type: 'thread' | 'comment', targetId: string, removed: boolean | undefined, handle: string | null, authorIsMod?: boolean) => isMod ? [
+  const modItems = (type: 'thread' | 'comment', targetId: string, removed: boolean | undefined, handle: string | null, authorIsMod?: boolean, sampleItem?: boolean) => isMod ? [
     ...(type === 'thread' ? [
       { label: post.is_pinned ? 'Unpin post' : 'Pin post', onClick: () => modAct(() => modSetFlag(post.id, 'pinned', !post.is_pinned), post.is_pinned ? 'Unpinned' : 'Pinned to the top of the community') },
       { label: locked ? 'Unlock comments' : 'Lock comments', onClick: () => modAct(() => modSetFlag(post.id, 'locked', !locked), locked ? 'Comments unlocked' : 'Comments locked') },
@@ -140,7 +140,7 @@ export function PostPage() {
     removed
       ? { label: type === 'thread' ? 'Restore post' : 'Restore comment', onClick: () => modAct(() => modRemove(type, targetId, '', false), 'Restored') }
       : { label: type === 'thread' ? 'Remove post' : 'Remove comment', danger: true, onClick: () => setDialog({ kind: 'remove', type, id: targetId }) },
-    ...(handle && !authorIsMod && handle !== 'removed' ? [{ label: `Mute u/${handle}`, danger: true, onClick: () => setDialog({ kind: 'mute', type, id: targetId, handle }) }] : []),
+    ...(handle && !authorIsMod && handle !== 'removed' && !sampleItem ? [{ label: `Mute u/${handle}`, danger: true, onClick: () => setDialog({ kind: 'mute', type, id: targetId, handle }) }] : []),
   ] : [];
 
   return (
@@ -152,7 +152,7 @@ export function PostPage() {
             <GroupIcon slug={post.group_slug} size={32} />
             <div className="meta-stack">
               <span><Link to={`/c/${post.group_slug}`} className="meta-group strong">c/{post.group_slug}</Link> <span className="dot">•</span> <span className="muted">{timeAgo(post.created_at)}</span>{post.edited_at && <span className="muted"> (edited)</span>}</span>
-              <span className="small"><UserLink handle={post.author_handle} name={post.author_name} isMod={post.author_is_mod} />{post.shop_slug && <> · <a className="shop-link" href={shopURL(post.shop_slug)} target="_blank" rel="noreferrer"><IStore size={14} /> Visit shop</a></>}</span>
+              <span className="small"><UserLink handle={post.author_handle} name={post.author_name} isMod={post.author_is_mod} sample={post.is_sample} />{post.shop_slug && <> · <a className="shop-link" href={shopURL(post.shop_slug)} target="_blank" rel="noreferrer"><IStore size={14} /> Visit shop</a></>}</span>
             </div>
             <span className="grow" />
             <OwnerMenu items={[
@@ -160,9 +160,14 @@ export function PostPage() {
                 { label: 'Edit post', onClick: () => setEditing(true) },
                 { label: 'Delete post', danger: true, onClick: async () => { if (confirm('Delete this post?')) { await deletePost(post.id); nav(`/c/${post.group_slug}`); } } },
               ] : [{ label: 'Report', onClick: () => reportItem('thread', post.id) }]),
-              ...modItems('thread', post.id, post.removed, isMine ? null : post.author_handle, post.author_is_mod),
+              ...modItems('thread', post.id, post.removed, isMine ? null : post.author_handle, post.author_is_mod, post.is_sample),
             ]} />
           </header>
+          {post.is_sample && (
+            <div className="mod-banner sample">
+              <strong>Sample post.</strong> Only moderators can see it. Remove all samples from Mod tools → Communities.
+            </div>
+          )}
           {post.removed && (
             <div className="mod-banner danger">
               <strong>Removed by moderators.</strong> Only moderators can see this post.
@@ -242,8 +247,8 @@ export function PostPage() {
             onEdit={async (c, body) => { await updateComment(c.id, body); await reloadComments(); }}
             onDelete={async (c) => { if (confirm('Delete this comment? Replies to it will be removed too.')) { await deleteComment(c.id); setPost({ ...post, comment_count: Math.max(0, post.comment_count - 1) }); await reloadComments(); } }}
             onReport={(c) => reportItem('comment', c.id)}
-            canReply={canComment} isMod={isMod} opId={post.author_id}
-            modItems={(c) => modItems('comment', c.id, c.removed, c.author_id === user?.id ? null : c.author_handle, c.author_is_mod)}
+            canReply={canComment} isMod={isMod} opId={post.author_id} opHandle={post.is_sample ? post.author_handle : undefined}
+            modItems={(c) => modItems('comment', c.id, c.removed, c.author_id === user?.id ? null : c.author_handle, c.author_is_mod, c.is_sample)}
           />
         </section>
       </div>
@@ -331,7 +336,7 @@ function compareComments(sort: CommentSort) {
 
 type MenuItem = { label: string; onClick: () => void; danger?: boolean };
 type TreeProps = {
-  sort: CommentSort; query: string; canReply: boolean; opId: string; isMod: boolean; modItems: (c: Comment) => MenuItem[];
+  sort: CommentSort; query: string; canReply: boolean; opId: string | null; opHandle?: string; isMod: boolean; modItems: (c: Comment) => MenuItem[];
   comments: Comment[]; parentId: string | null; depth: number; me: string | null;
   mine: Record<string, number>; onVote: (id: string, v: -1 | 0 | 1) => void;
   onReply: (parentId: string | null) => (body: string) => Promise<void>;
@@ -371,8 +376,8 @@ function CommentItem({ c, ...props }: TreeProps & { c: Comment }) {
         ) : (
           <>
             <Avatar handle={c.author_handle} url={c.author_avatar} size={28} />
-            <UserLink handle={c.author_handle} name={c.author_name} isMod={c.author_is_mod} className="user-link strong" />
-            {props.opId && c.author_id === props.opId && <span className="op-tag" title="Original poster">OP</span>}
+            <UserLink handle={c.author_handle} name={c.author_name} isMod={c.author_is_mod} sample={c.is_sample} className="user-link strong" />
+            {((props.opId && c.author_id === props.opId) || (c.is_sample && props.opHandle && c.author_handle === props.opHandle)) && <span className="op-tag" title="Original poster">OP</span>}
             {c.shop_slug && <a className="shop-badge" href={shopURL(c.shop_slug)} target="_blank" rel="noreferrer" title="Has a Bakeri shop"><IStore size={13} /> Shop</a>}
           </>
         )}

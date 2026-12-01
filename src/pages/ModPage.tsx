@@ -3,7 +3,7 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../lib/auth';
 import { timeAgo } from '../lib/format';
 import {
-  fetchAllGroups, fetchBans, fetchModLog, fetchQueue, fetchTeam, firstReportId, modBan, modLiftBan, modRemove, modResolveReport,
+  clearSamples, fetchAllGroups, fetchBans, sampleCount, fetchModLog, fetchQueue, fetchTeam, firstReportId, modBan, modLiftBan, modRemove, modResolveReport,
   REMOVE_REASONS, setModerator, upsertGroup, verb, type BanRow, type GroupRow, type LogEntry, type QueueItem, type TeamRow,
 } from '../lib/mod';
 import { Empty, GroupIcon, ModTag, Spinner } from '../components/bits';
@@ -229,10 +229,29 @@ function Communities() {
   const toast = useToast();
   const [rows, setRows] = useState<GroupRow[] | null>(null);
   const [draft, setDraft] = useState<Draft | null>(null);
+  const [samples, setSamples] = useState(0);
+  const [confirming, setConfirming] = useState(false);
   const load = () => fetchAllGroups().then(setRows).catch(() => setRows([]));
-  useEffect(() => { load(); }, []);
+  useEffect(() => { load(); sampleCount().then(setSamples).catch(() => {}); }, []);
   return (
     <>
+      {samples > 0 && (
+        <div className="card sample-card">
+          <div>
+            <h3>Sample content <span className="sample-tag">SAMPLE</span></h3>
+            <p className="muted small">{samples} sample posts with comments, visible only to moderators and admins. They don’t count toward stats, karma or badges.</p>
+          </div>
+          {confirming ? (
+            <div className="queue-actions">
+              <button className="btn btn-ghost btn-sm" onClick={() => setConfirming(false)}>Keep</button>
+              <button className="btn btn-danger btn-sm" onClick={async () => {
+                try { const n = await clearSamples(); toast(`Removed ${n} sample posts`); setSamples(0); } catch (e) { toast((e as Error).message); }
+                setConfirming(false);
+              }}>Yes, remove all</button>
+            </div>
+          ) : <button className="btn btn-outline btn-sm" onClick={() => setConfirming(true)}>Remove sample content</button>}
+        </div>
+      )}
       <div className="row-between">
         <p className="muted small">Order is lowest first. Hidden communities keep their posts but disappear from lists.</p>
         <button className="btn btn-sm" onClick={() => setDraft({ id: null, name: '', slug: '', description: '', emoji: '', sort_order: ((rows?.[rows.length - 1]?.sort_order ?? 0) + 10), is_listed: true })}>New community</button>

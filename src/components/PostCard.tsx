@@ -2,7 +2,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import type { Post } from '../lib/api';
 import { compact, slugify, timeAgo } from '../lib/format';
 import { useAuth } from '../lib/auth';
-import { Avatar, GroupIcon, Photos, RichText, UserLink, VoteBar } from './bits';
+import { Avatar, GroupIcon, Photos, RichText, SampleTag, UserLink, VoteBar } from './bits';
 import { IComment, IShare, IStore } from './icons';
 import { useGroups } from './useGroups';
 import { fmtAmount } from '../lib/recipes';
@@ -36,11 +36,12 @@ export function PostCard({ post, mine, onVote, showGroup = true, onToast }: {
               <GroupIcon slug={post.group_slug} /> c/{post.group_slug}
             </Link>
             <span className="dot">•</span><span className="muted">{timeAgo(post.created_at)}</span>
+            {post.is_sample && <SampleTag />}
           </>
         ) : (
           <>
             <Avatar handle={post.author_handle} url={post.author_avatar} />
-            <UserLink handle={post.author_handle} name={post.author_name} isMod={post.author_is_mod} />
+            <UserLink handle={post.author_handle} name={post.author_name} isMod={post.author_is_mod} sample={post.is_sample} />
             <span className="dot">•</span><span className="muted">{timeAgo(post.created_at)}</span>
           </>
         )}

@@ -75,11 +75,14 @@ export function Empty({ emoji, title, children }: { emoji: string; title: string
 export function Spinner() { return <div className="spinner" role="status" aria-label="Loading" />; }
 
 /** Bakeri shops post under their shop name; forum-only accounts show u/handle. */
-export function UserLink({ handle, name, className, isMod }: { handle: string; name?: string | null; className?: string; isMod?: boolean }) {
+export function UserLink({ handle, name, className, isMod, sample }: { handle: string; name?: string | null; className?: string; isMod?: boolean; sample?: boolean }) {
   return (
     <>
-      <Link className={className ?? 'user-link'} to={`/u/${handle}`} onClick={(e) => e.stopPropagation()}>{name || `u/${handle}`}</Link>
+      {sample
+        ? <span className={className ?? 'user-link'}>{name || `u/${handle}`}</span>
+        : <Link className={className ?? 'user-link'} to={`/u/${handle}`} onClick={(e) => e.stopPropagation()}>{name || `u/${handle}`}</Link>}
       {isMod && <ModTag />}
+      {sample && <SampleTag />}
     </>
   );
 }
@@ -91,4 +94,9 @@ export function ModTag() {
       MOD
     </span>
   );
+}
+
+/** Team-only preview content. Real members never see it. */
+export function SampleTag() {
+  return <span className="sample-tag" title="Sample content: only moderators can see this">SAMPLE</span>;
 }

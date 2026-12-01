@@ -13,13 +13,13 @@ export type Post = {
   title: string; body: string; photo_urls: string[] | null; score: number; comment_count: number;
   is_pinned: boolean; created_at: string; edited_at: string | null;
   recipe: RecipeSnap | null; save_count: number;
-  is_locked?: boolean; author_is_mod?: boolean; removed?: boolean;
+  is_locked?: boolean; author_is_mod?: boolean; removed?: boolean; is_sample?: boolean;
 };
 
 export type Comment = {
   id: string; parent_id: string | null; author_id: string; author_handle: string; author_name: string | null;
   author_avatar: string | null; shop_slug: string | null; body: string; score: number; created_at: string;
-  author_is_mod?: boolean; removed?: boolean; removed_reason?: string | null;
+  author_is_mod?: boolean; removed?: boolean; removed_reason?: string | null; is_sample?: boolean;
 };
 
 export type Member = { user_id: string; handle: string; display_name: string | null; bio: string | null; avatar_url: string | null; created_at: string };
